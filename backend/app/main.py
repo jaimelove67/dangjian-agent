@@ -24,6 +24,7 @@ from app.api.v1 import (
     external_updates,
     governance,
     health,
+    internal_notifications,
     knowledge,
     meeting,
     member,
@@ -37,7 +38,9 @@ from app.api.v1 import (
     notifications,
     qa,
     school_business,
+    signin,
     study,
+    test_data_cleanup,
     user,
 )
 from app.core import tenant as _tenant  # noqa: F401  导入即注册租户隔离事件监听
@@ -252,6 +255,7 @@ app.include_router(member_transfer.router, prefix="/api/v1", tags=["党员发展
 app.include_router(member_upper_report.router, prefix="/api/v1", tags=["党员发展全流程"])
 app.include_router(member_selection.router, prefix="/api/v1", tags=["党员发展全流程"])
 app.include_router(meeting.router, prefix="/api/v1", tags=["组织生活"])
+app.include_router(signin.router, prefix="/api/v1", tags=["活动签到"])
 app.include_router(member_review.router, prefix="/api/v1", tags=["组织生活"])
 app.include_router(assessment.router, prefix="/api/v1", tags=["年度考核"])
 app.include_router(user.router, prefix="/api/v1", tags=["兼容用户接口"])
@@ -259,10 +263,12 @@ app.include_router(admin.router, prefix="/api/v1", tags=["管理"])
 app.include_router(governance.router, prefix="/api/v1", tags=["安全与运维"])
 app.include_router(study.router, prefix="/api/v1", tags=["中心组学习"])
 app.include_router(notifications.router, prefix="/api/v1", tags=["通知渠道"])
+app.include_router(internal_notifications.router, prefix="/api/v1", tags=["站内提醒"])
 app.include_router(school_business.router, prefix="/api/v1", tags=["学校业务"])
 app.include_router(education.router, prefix="/api/v1", tags=["学习与活动"])
 app.include_router(external_updates.router, prefix="/api/v1", tags=["组织生活"])
 app.include_router(backups.router, prefix="/api/v1", tags=["受控备份与恢复"])
+app.include_router(test_data_cleanup.router, prefix="/api/v1", tags=["受控测试数据清理"])
 
 
 # 全局异常处理

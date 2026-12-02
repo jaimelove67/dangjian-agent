@@ -23,6 +23,7 @@ from app.rag.retrieval.access import (
 from app.rules.assessment import SourceBatch, SourceRecord, fingerprint
 from app.services.archive_service import require_archive_policy
 from app.services.meeting_service import minutes_missing
+from app.services.signin_ledger import attended_map
 from app.services.study_materials import visible_sources
 from app.services.study_service import StudyService
 
@@ -353,6 +354,11 @@ async def activity_source(
         .scalars()
         .all()
     )
+    # 扫码签到并入实到口径：只有"真的用起来了"的会议才改口径，历史会议仍按人工勾选，
+    # 否则批量上线签到会让往年出勤率瞬间归零。
+    signed_ids: dict[str, set[str]] = {}
+    if rule["source"] == "meetings" and rows:
+        signed_ids = await attended_map(db, rows)
     for row in rows:
         if row.held_on is None:
             continue
@@ -383,6 +389,19 @@ async def activity_source(
         ):
             missing.append("活动参加记录缺少稳定人员编号，须核验")
             continue
+        ledger_attended = signed_ids.get(str(row.id))
+        if ledger_attended is None:
+            attended = tuple(
+                sorted(
+                    person["participant_id"]
+                    for person in people
+                    if person.get("attended") is True
+                )
+            )
+            attendance_basis = "manual"
+        else:
+            attended = tuple(sorted(ledger_attended))
+            attendance_basis = "signin"
         records.append(
             SourceRecord(
                 id=str(row.id),
@@ -396,18 +415,19 @@ async def activity_source(
                         "updated": row.updated_at,
                         "participants": people,
                         "sources": sources,
+                        "attendance": attended,
+                        "attendance_basis": attendance_basis,
                     }
                 ),
-                participants=tuple(
-                    sorted(
-                        person["participant_id"]
-                        for person in people
-                        if person.get("attended") is True
-                    )
-                ),
+                participants=attended,
                 expected_participants=tuple(sorted(person["participant_id"] for person in people)),
                 material_complete=not minutes_missing(row),
-                facts=(("activity_type", row.activity_type), ("revision", str(row.revision))),
+                facts=(
+                    ("activity_type", row.activity_type),
+                    ("revision", str(row.revision)),
+                    # 钻取时能看清这条记录按哪套口径算的：扫码台账还是人工勾选
+                    ("attendance_basis", attendance_basis),
+                ),
             )
         )
     if not records:

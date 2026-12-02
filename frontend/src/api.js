@@ -331,6 +331,26 @@ export const backend = {
   },
   qaSessions: (page = 1, pageSize = 100) =>
     request(`/qa/sessions?page=${page}&page_size=${pageSize}`),
+  qaActionConfirm: (id, args = {}) =>
+    request(`/qa/actions/${encodeURIComponent(id)}/confirm`, {
+      method: "POST",
+      body: JSON.stringify({ args }),
+    }),
+  qaActionCancel: (id) =>
+    request(`/qa/actions/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
+  notificationsInbox: (page = 1, pageSize = 20) =>
+    request(`/notifications/inbox?page=${page}&page_size=${pageSize}`),
+  notificationRead: (id) =>
+    request(`/notifications/${encodeURIComponent(id)}/read`, { method: "POST" }),
+  notificationsSent: (page = 1, pageSize = 20) =>
+    request(`/notifications/sent?page=${page}&page_size=${pageSize}`),
+  notificationSend: (payload) =>
+    request("/notifications", { method: "POST", body: JSON.stringify(payload) }),
+  notificationWithdraw: (id) =>
+    request(`/notifications/${encodeURIComponent(id)}/withdraw`, { method: "POST" }),
+  notificationUnread: () => request("/notifications/unread"),
+  notificationRecipients: (query = "") =>
+    request(`/notifications/recipients?query=${encodeURIComponent(query)}`),
   knowledge: () => request("/knowledge-docs?page=1&page_size=100"),
   uploadKnowledge: (file) => {
     const body = new FormData();

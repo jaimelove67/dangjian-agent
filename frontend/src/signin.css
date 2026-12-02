@@ -1,0 +1,1113 @@
+/* 活动扫码签到：免登录签到页与大屏动态码 */
+
+.signin-shell,
+.board-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: linear-gradient(180deg, #fbf6f4 0%, #f4f5f7 100%);
+  box-sizing: border-box;
+}
+
+/* ---------- 卡片 ---------- */
+.signin-card {
+  width: 100%;
+  max-width: 430px;
+  background: #fff;
+  border-radius: 18px;
+  padding: 26px 26px 22px;
+  box-shadow: 0 18px 44px rgba(28, 24, 22, 0.1);
+  border: 1px solid rgba(229, 38, 46, 0.08);
+}
+
+.signin-head h1 {
+  margin: 10px 0 8px;
+  font-size: 20px;
+  line-height: 1.35;
+  color: #1d1b1a;
+}
+
+.signin-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(229, 38, 46, 0.09);
+  color: var(--red);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.signin-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12.5px;
+  color: #6b6560;
+  margin-bottom: 20px;
+}
+
+.signin-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ---------- 表单 ---------- */
+.signin-field {
+  display: block;
+  margin-bottom: 14px;
+}
+
+.signin-field > span {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #35312e;
+  margin-bottom: 6px;
+}
+
+.signin-field em {
+  font-style: normal;
+  font-weight: 400;
+  color: #9a938d;
+  font-size: 11.5px;
+  margin-left: 4px;
+}
+
+.signin-field input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 11px;
+  border: 1px solid #e2dedb;
+  font-size: 15px;
+  color: #1d1b1a;
+  background: #fdfdfd;
+  box-sizing: border-box;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.signin-field input:focus {
+  outline: none;
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px rgba(229, 38, 46, 0.1);
+}
+
+/* ---------- 应到名单点选 ---------- */
+.signin-roster {
+  margin-bottom: 16px;
+}
+
+.signin-roster-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #35312e;
+}
+
+.signin-roster-head em {
+  font-style: normal;
+  font-weight: 500;
+  font-size: 12px;
+  color: #8d8680;
+  font-variant-numeric: tabular-nums;
+}
+
+.signin-roster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.signin-pick {
+  position: relative;
+  min-height: 56px;
+  padding: 8px 6px;
+  border-radius: 12px;
+  border: 1px solid #e2dedb;
+  background: #fdfdfd;
+  font-size: 15px;
+  font-weight: 500;
+  color: #1d1b1a;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+.signin-pick > span {
+  line-height: 1.2;
+}
+
+.signin-pick em {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 400;
+  color: #a8a19b;
+}
+
+.signin-pick:hover:not(:disabled):not(.on) {
+  border-color: rgba(229, 38, 46, 0.5);
+  background: #fff;
+}
+
+.signin-pick.on {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(229, 38, 46, 0.24);
+}
+
+.signin-pick.on > span {
+  color: #fff;
+}
+
+.signin-pick.on em {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.signin-pick.done {
+  background: #f4f2f0;
+  border-color: #e6e2de;
+  color: #a8a19b;
+  cursor: not-allowed;
+}
+
+.signin-link {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+  color: #8d8680;
+  text-align: center;
+  cursor: pointer;
+}
+
+.signin-link:hover {
+  color: var(--red);
+  text-decoration: underline;
+}
+
+/* 登录提示卡：说明为什么必须登录 */
+.signin-lock {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fdf6f3;
+  border: 1px solid #f2dfd8;
+  color: #7a4a3a;
+}
+
+.signin-lock > svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.signin-lock b {
+  display: block;
+  font-size: 13.5px;
+  color: #6d3326;
+  margin-bottom: 3px;
+}
+
+.signin-lock p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #8a5a4a;
+}
+
+/* 本人身份卡：登录后只显示自己 */
+.signin-me {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 16px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fdf7f5 0%, #fbf2ef 100%);
+  border: 1px solid #f2e0d9;
+}
+
+.signin-me-avatar {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--red);
+  border: 1px solid #f0dcd4;
+  flex: 0 0 auto;
+}
+
+.signin-me-body {
+  min-width: 0;
+}
+
+.signin-me-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #1d1b1a;
+  line-height: 1.3;
+}
+
+.signin-me-name em {
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(229, 38, 46, 0.1);
+  color: var(--red);
+}
+
+.signin-me-sub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: #8d8680;
+  word-break: break-all;
+}
+
+/* 列席提示 */
+.signin-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fffaf0;
+  border: 1px solid #f1e3c8;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #8a6a30;
+}
+
+.signin-note > svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.signin-done-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #35312e;
+}
+
+.signin-btn {
+  width: 100%;
+  height: 48px;
+  margin-top: 6px;
+  border: none;
+  border-radius: 12px;
+  background: var(--red);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.signin-btn:hover:not(:disabled) {
+  background: var(--red-dark);
+}
+
+.signin-btn:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.signin-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.signin-btn.ghost {
+  background: #fff;
+  color: var(--red);
+  border: 1px solid rgba(229, 38, 46, 0.35);
+  font-size: 14px;
+  height: 42px;
+  margin-top: 18px;
+}
+
+/* hover 规则特异性高于单类，ghost 必须单独覆盖，否则会变成红底红字 */
+.signin-btn.ghost:hover:not(:disabled) {
+  background: #fdf1f0;
+  color: var(--red-dark);
+}
+
+.signin-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: #fdf1f0;
+  color: #b02a25;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.signin-foot {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: #8b8580;
+}
+
+.signin-foot b {
+  color: var(--red);
+}
+
+.signin-loading,
+.signin-blank {
+  text-align: center;
+  padding: 48px 26px;
+  color: #6b6560;
+  font-size: 14px;
+}
+
+.signin-blank h2 {
+  margin: 14px 0 8px;
+  font-size: 18px;
+  color: #1d1b1a;
+}
+
+.signin-blank p {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #6b6560;
+}
+
+.signin-blank svg {
+  color: var(--red);
+}
+
+/* ---------- 签到成功 ---------- */
+.signin-done {
+  text-align: center;
+  padding: 40px 26px 28px;
+}
+
+.signin-done > svg {
+  color: #1a9c5b;
+}
+
+.signin-done h2 {
+  margin: 14px 0 6px;
+  font-size: 21px;
+  color: #1d1b1a;
+}
+
+.signin-done-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: #6b6560;
+}
+
+.signin-done-count {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: #35312e;
+}
+
+.signin-done-count b {
+  color: var(--red);
+  font-size: 19px;
+}
+
+.signin-done-hint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #8b8580;
+}
+
+/* ---------- 大屏 ---------- */
+.board-shell {
+  flex-direction: column;
+  gap: 22px;
+  padding: 40px 32px;
+}
+
+.board-head {
+  text-align: center;
+}
+
+.board-head h1 {
+  margin: 10px 0 6px;
+  font-size: clamp(26px, 3.2vw, 46px);
+  color: #1d1b1a;
+  line-height: 1.3;
+}
+
+.board-head p {
+  margin: 0;
+  font-size: clamp(14px, 1.3vw, 17px);
+  color: #6b6560;
+}
+
+.board-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  width: min(1200px, 94vw);
+  gap: clamp(32px, 4vw, 64px);
+  background: #fff;
+  border-radius: 24px;
+  padding: clamp(26px, 4.5vh, 54px) clamp(30px, 4.5vw, 70px);
+  box-shadow: 0 24px 60px rgba(28, 24, 22, 0.1);
+  box-sizing: border-box;
+}
+
+.board-code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  flex: 0 0 auto;
+}
+
+.board-code img {
+  width: clamp(300px, 42vh, 460px);
+  height: auto;
+  display: block;
+  border-radius: 8px;
+}
+
+.board-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: #6b6560;
+}
+
+.board-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #1a9c5b;
+  transition: background 0.2s;
+}
+
+.board-dot.urgent {
+  background: var(--red);
+  animation: board-pulse 1s ease-in-out infinite;
+}
+
+@keyframes board-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.board-stats {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 420px;
+}
+
+.board-count {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.board-count b {
+  font-size: clamp(64px, 9vh, 108px);
+  line-height: 1;
+  color: var(--red);
+  font-variant-numeric: tabular-nums;
+}
+
+.board-count span {
+  font-size: clamp(14px, 1.3vw, 18px);
+  color: #6b6560;
+}
+
+.board-bar {
+  height: 8px;
+  margin: 18px 0 20px;
+  border-radius: 999px;
+  background: #f1eeec;
+  overflow: hidden;
+}
+
+.board-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e5262e, #f0705c);
+  transition: width 0.4s ease;
+}
+
+.board-tip {
+  margin: 0;
+  font-size: clamp(14px, 1.4vw, 19px);
+  line-height: 1.7;
+  color: #35312e;
+}
+
+.board-tip small {
+  color: #9a938d;
+  font-size: 12.5px;
+}
+
+.board-closed {
+  margin-top: 16px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: #fdf1f0;
+  color: #b02a25;
+  font-size: 13px;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .board-main {
+    flex-direction: column;
+    gap: 26px;
+    padding: 26px 22px;
+  }  .board-code img {
+    width: 260px;
+    height: 260px;
+  }
+  .board-head h1 {
+    font-size: 22px;
+  }
+  .board-count b {
+    font-size: 48px;
+  }
+  .board-stats {
+    min-width: 0;
+    text-align: center;
+  }
+  .board-count {
+    justify-content: center;
+  }
+}
+
+/* ---------- 支部端「签到二维码」弹窗 ---------- */
+.signin-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.signin-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.signin-modal-head h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  color: #1d1b1a;
+}
+
+.signin-modal-head p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #6b6560;
+}
+
+.signin-modal-head p b {
+  color: var(--red);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.08em;
+}
+
+.signin-modal-count {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.signin-modal-count b {
+  font-size: 26px;
+  color: var(--red);
+  font-variant-numeric: tabular-nums;
+}
+
+.signin-modal-count span {
+  font-size: 12.5px;
+  color: #6b6560;
+  margin-left: 3px;
+}
+
+.signin-modal-body {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.signin-modal-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #fbf7f6;
+  border: 1px solid rgba(229, 38, 46, 0.1);
+}
+
+.signin-modal-qr img {
+  width: 210px;
+  height: 210px;
+  display: block;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.signin-modal-qr-empty {
+  width: 210px;
+  height: 210px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: #9a938d;
+}
+
+.signin-modal-timer {
+  font-size: 12px;
+  color: #6b6560;
+}
+
+.signin-modal-timer.urgent {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.signin-modal-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.signin-modal-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: #f1eeec;
+  overflow: hidden;
+}
+
+.signin-modal-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e5262e, #f0705c);
+  transition: width 0.3s ease;
+}
+
+.signin-modal-tip {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #8b8580;
+}
+
+.signin-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.signin-modal-error,
+.signin-modal-hint {
+  font-size: 12.5px;
+  padding: 7px 10px;
+  border-radius: 8px;
+}
+
+.signin-modal-error {
+  background: #fdf1f0;
+  color: #b02a25;
+}
+
+.signin-modal-hint {
+  background: #f2f8f4;
+  color: #1a7a49;
+}
+
+.signin-modal-list {
+  border-top: 1px solid #f0ecea;
+  padding-top: 10px;
+}
+
+.signin-modal-list-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #35312e;
+  margin-bottom: 6px;
+}
+
+.signin-modal-missing {
+  margin: 0 0 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #fdf6f3;
+  border: 1px solid #f2dfd8;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #8a5a4a;
+  word-break: break-all;
+}
+
+.signin-modal-warn {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff8e8;
+  border: 1px solid #f3e0b0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #8a6a1f;
+  text-align: left;
+}
+
+.signin-modal-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 168px;
+  overflow-y: auto;
+}
+
+.signin-modal-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  border-bottom: 1px dashed #f2eeec;
+  font-size: 13px;
+  color: #35312e;
+}
+
+.signin-modal-list li:last-child {
+  border-bottom: none;
+}
+
+.signin-modal-name {
+  font-weight: 500;
+}
+
+.signin-modal-tail {
+  font-size: 11.5px;
+  color: #9a938d;
+}
+
+.signin-modal-time {
+  margin-left: auto;
+  font-size: 12px;
+  color: #8b8580;
+  font-variant-numeric: tabular-nums;
+}
+
+.signin-modal-empty {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #9a938d;
+}
+
+@media (max-width: 720px) {
+  .signin-modal-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .signin-modal-qr {
+    align-items: center;
+  }
+}
+
+/* ==================== 扫码 / 台账切换 ==================== */
+.signin-modal-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid #f0ecea;
+}
+
+.signin-modal-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font-size: 13px;
+  color: #6b6560;
+  cursor: pointer;
+}
+
+.signin-modal-tabs button:hover {
+  color: #1d1b1a;
+}
+
+.signin-modal-tabs button.active {
+  color: var(--red);
+  border-bottom-color: var(--red);
+  font-weight: 600;
+}
+
+/* ==================== 参会台账 ==================== */
+.signin-ledger {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 260px;
+}
+
+.signin-ledger-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.signin-ledger-summary > div {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 7px 12px;
+  border: 1px solid #f0ecea;
+  border-radius: 8px;
+  background: #fdfcfb;
+}
+
+.signin-ledger-summary span {
+  font-size: 12px;
+  color: #8b8580;
+}
+
+.signin-ledger-summary b {
+  font-size: 17px;
+  color: #1d1b1a;
+  font-variant-numeric: tabular-nums;
+}
+
+.signin-ledger-summary .tone-ok b {
+  color: #1a7a49;
+}
+
+.signin-ledger-summary .tone-warn b {
+  color: #b26a00;
+}
+
+.signin-ledger-summary .tone-info b {
+  color: #2c6b9b;
+}
+
+.signin-ledger-summary .tone-muted b {
+  color: #8b8580;
+}
+
+.signin-ledger-export {
+  margin-left: auto;
+}
+
+.signin-ledger-note {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #fdf7ec;
+  color: #8a5a00;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.signin-ledger-table-wrap {
+  border: 1px solid #f0ecea;
+  border-radius: 10px;
+  overflow: auto;
+  max-height: 360px;
+}
+
+.signin-ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.signin-ledger-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #faf8f7;
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b6560;
+  white-space: nowrap;
+}
+
+.signin-ledger-table td {
+  padding: 7px 10px;
+  border-top: 1px solid #f4f0ee;
+  color: #1d1b1a;
+  vertical-align: middle;
+}
+
+.signin-ledger-table tr.conflict td {
+  background: #fffaf3;
+}
+
+.signin-ledger-table .mono,
+.signin-ledger-guests .mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #6b6560;
+}
+
+.signin-ledger-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.signin-ledger-badge.tone-ok {
+  background: #eef7f1;
+  color: #1a7a49;
+}
+
+.signin-ledger-badge.tone-warn {
+  background: #fdf3e4;
+  color: #a86200;
+}
+
+.signin-ledger-badge.tone-info {
+  background: #eef4fa;
+  color: #2c6b9b;
+}
+
+.signin-ledger-badge.tone-muted {
+  background: #f4f1ef;
+  color: #7a746f;
+}
+
+.signin-ledger-table select {
+  padding: 5px 7px;
+  border: 1px solid #e8e2df;
+  border-radius: 7px;
+  background: #fff;
+  color: #3a3634;
+  font-size: 12.5px;
+}
+
+.signin-ledger-table select:disabled {
+  opacity: 0.55;
+}
+
+.signin-ledger-flag {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #fdf3e4;
+  color: #a86200;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.signin-ledger-guests p {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  color: #6b6560;
+}
+
+.signin-ledger-guests ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: #3a3634;
+}
+
+.signin-ledger-guests li {
+  margin-bottom: 3px;
+}
+
+.signin-ledger-guests li span {
+  margin-left: 8px;
+}
+
+.signin-ledger-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: #8b8580;
+}
+
+.signin-ledger-notice svg {
+  margin-top: 3px;
+  flex: none;
+}
+
+.signin-ledger-empty {
+  margin: 0;
+  padding: 26px 0;
+  text-align: center;
+  color: #8b8580;
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .signin-ledger-table th:nth-child(4),
+  .signin-ledger-table td:nth-child(4) {
+    display: none;
+  }
+  .signin-ledger-summary > div {
+    padding: 6px 9px;
+  }
+  .signin-ledger-export {
+    margin-left: 0;
+    width: 100%;
+    justify-content: center;
+  }
+}
