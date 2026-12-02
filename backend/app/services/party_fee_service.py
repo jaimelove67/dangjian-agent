@@ -532,7 +532,17 @@ class PartyFeeService:
 
     # ---------- 导入 ----------
     async def import_rows(self, content: bytes, *, dry_run: bool) -> dict[str, Any]:
-        rows = read_rows(content)
+        """导入清单文件。解析归解析，写入归 :meth:`apply_rows`，两条数据源共用一套口径。"""
+        return await self.apply_rows(read_rows(content), dry_run=dry_run, source="import")
+
+    async def apply_rows(
+        self, rows: list[FeeRow], *, dry_run: bool, source: str = "import"
+    ) -> dict[str, Any]:
+        """把已解析的明细写入台账。
+
+        文件导入与外部接口拉取都走这里，保证人员匹配、一人一月一条、
+        ``created/updated`` 统计与失败原因的口径完全一致。
+        """
         org_ids, org_names = await self._scope()
         profiles = await self._expected_profiles(org_ids)
         briefs = [
@@ -599,7 +609,7 @@ class PartyFeeService:
                 paid_at=paid_value,
                 method=(row.method or DEFAULT_METHOD).strip()[:20],
                 note=row.note.strip()[:500],
-                source="import",
+                source=source,
                 org_names=org_names,
             )
             if is_new:

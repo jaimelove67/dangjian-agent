@@ -378,6 +378,13 @@ export const backend = {
   },
   partyFeeRemind: (payload) =>
     request("/party-fee/remind", { method: "POST", body: JSON.stringify(payload) }),
+  partyFeeSource: () => request("/party-fee/source"),
+  partyFeeSync: ({ period = "", dryRun = true } = {}) =>
+    request("/party-fee/sync", {
+      method: "POST",
+      body: JSON.stringify({ period, dry_run: dryRun }),
+      timeout: 120000,
+    }),
   partyFeeTemplate: () => request("/party-fee/template", { download: true }),
   partyFeeExport: (period = "") =>
     request(

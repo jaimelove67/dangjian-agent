@@ -173,6 +173,26 @@ class Settings(BaseSettings):
         le=86400,
         description="外部党建资料定时抓取周期（秒）",
     )
+    # ==================== 党费外部数据源（二期） ====================
+    # 留空即不启用：学校没有接口时继续用 CSV/XLSX 导入，本组配置不产生任何影响。
+    PARTY_FEE_SOURCE_URL: str = Field(default="", description="党费数据源地址（留空=不启用）")
+    PARTY_FEE_SOURCE_METHOD: str = Field(default="GET", description="请求方法：GET 或 POST")
+    PARTY_FEE_SOURCE_TOKEN: str = Field(default="", repr=False, description="数据源访问令牌")
+    PARTY_FEE_SOURCE_TOKEN_HEADER: str = Field(
+        default="Authorization", description="令牌放在哪个请求头（值为令牌原文）"
+    )
+    PARTY_FEE_SOURCE_ARRAY_PATH: str = Field(
+        default="data.items", description="响应 JSON 中明细数组的路径，点号分隔，根层留空"
+    )
+    # 标准字段 → 对方字段名。没配的字段按标准名取值；一条都不配等于对方字段名与标准名一致。
+    # 标准字段：name / org / member_no / period / amount / paid_at / method / note
+    PARTY_FEE_SOURCE_FIELDS: dict[str, str] = Field(
+        default_factory=dict, description="字段映射（JSON 对象：标准字段→对方字段名）"
+    )
+    PARTY_FEE_SOURCE_PERIOD_PARAM: str = Field(
+        default="period", description="按月份拉取时用的查询参数名，留空表示请求不带月份"
+    )
+    PARTY_FEE_SOURCE_TIMEOUT: int = Field(default=15, ge=3, le=120, description="数据源请求超时（秒）")
     # ==================== 对外通知渠道 ====================
     # 事件→渠道的路由。默认空：不配置渠道就不外发任何消息（系统不替组织决定是否外发）。
     NOTIFICATION_ROUTES: dict[str, list[str]] = Field(

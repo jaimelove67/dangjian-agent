@@ -31,6 +31,7 @@ from app.services.party_fee_service import (
     current_period,
     normalize_period,
 )
+from app.services.party_fee_source import FeeSourceError, fetch_rows, source_enabled
 
 router = APIRouter()
 
@@ -181,6 +182,83 @@ async def import_payments(
             action="party_fee_import",
             resource_type="party_fee_payment",
             resource_id=file.filename or "",
+            data_level="internal",
+            new_value={
+                "created": data["created"],
+                "updated": data["updated"],
+                "failed": data["failed"],
+            },
+        )
+        await db.commit()
+    return response(request, data)
+
+
+@router.get("/party-fee/source", response_model=APIResponse[dict], summary="党费数据源状态")
+async def source_status(
+    request: Request,
+    user: User = Depends(_query),
+) -> APIResponse[dict]:
+    """告诉前端要不要显示「从数据源同步」。
+
+    只回是否启用与来源说明，**不回地址和令牌**：凭据不出接口。
+    """
+    enabled = source_enabled()
+    return response(
+        request,
+        {
+            "enabled": enabled,
+            "label": "外部接口同步" if enabled else "文件导入",
+            "hint": (
+                "已配置外部数据源，可按月同步；同步前仍建议先预检。"
+                if enabled
+                else "未配置外部数据源，请用「导入清单」上传 CSV/XLSX。"
+            ),
+        },
+    )
+
+
+class SyncRequest(BaseModel):
+    period: str = Field(default="", description="月份，留空取当前月")
+    dry_run: bool = Field(default=True, description="true 只预检不落库")
+
+
+@router.post("/party-fee/sync", response_model=APIResponse[dict], summary="从外部数据源同步")
+async def sync_from_source(
+    body: SyncRequest,
+    request: Request,
+    user: User = Depends(_manage),
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[dict]:
+    """从配置的外部接口拉取某月明细并写入台账。
+
+    口径与文件导入完全一致（同一套匹配与去重），区别只在数据从哪来。
+    数据源未配置或连不上时明确报错，**不返回空结果**——否则会被误读成“本月无人缴纳”。
+    """
+    if not source_enabled():
+        raise HTTPException(
+            409,
+            "未配置党费数据源（PARTY_FEE_SOURCE_URL 为空）。请继续使用「导入清单」，"
+            "或联系运维配置数据源地址。",
+        )
+    period = _period(body.period)
+    try:
+        rows = await fetch_rows(period)
+    except FeeSourceError as exc:
+        # 502：问题在外部系统或配置，不是请求本身不合法
+        raise HTTPException(502, str(exc)) from exc
+
+    service = PartyFeeService(db, user)
+    data = await service.apply_rows(rows, dry_run=body.dry_run, source="api")
+    data["source"] = "api"
+    data["period"] = period
+    if not body.dry_run:
+        await audit_operation(
+            db,
+            request,
+            user,
+            action="party_fee_sync",
+            resource_type="party_fee_payment",
+            resource_id=period,
             data_level="internal",
             new_value={
                 "created": data["created"],

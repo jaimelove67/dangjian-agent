@@ -78,6 +78,18 @@ function ManageView() {
   const [importer, setImporter] = useState(null); // 导入弹窗
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
+  const [source, setSource] = useState(null); // 外部数据源状态（null=还没查）
+  const [syncer, setSyncer] = useState(false); // 同步弹窗
+  const [syncPreview, setSyncPreview] = useState(null);
+
+  // 数据源是否启用由后端告知：未配置时页面不出现「从数据源同步」，避免点了必然报错
+  useEffect(() => {
+    if (!IS_LIVE) return;
+    backend
+      .partyFeeSource()
+      .then(setSource)
+      .catch(() => setSource({ enabled: false }));
+  }, []);
 
   const load = useCallback(async () => {
     if (!IS_LIVE) return;
@@ -167,6 +179,28 @@ function ManageView() {
     }
   }
 
+  async function runSync(dryRun) {
+    setBusy(dryRun ? "sync-check" : "sync");
+    setHint("");
+    try {
+      const result = await backend.partyFeeSync({ period, dryRun });
+      setSyncPreview(result);
+      if (!dryRun) {
+        setHint(
+          `同步完成：新增 ${result.created} 条，更新 ${result.updated} 条，失败 ${result.failed} 条`,
+        );
+        setSyncer(false);
+        setSyncPreview(null);
+        await load();
+      }
+    } catch (err) {
+      // 502/409 都是「数据源不可用」，原文提示比"同步失败"有用
+      setHint(err.message || "同步失败");
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function cancelRecord(item) {
     setBusy(item.profile_id);
     setHint("");
@@ -196,6 +230,11 @@ function ManageView() {
         subtitle={`${overview?.scope_label || "本支部"} · 只登记实缴金额，进度按在册党员人数计算`}
         action={
           <div className="page-header-actions">
+            {source?.enabled && (
+              <button className="button secondary" onClick={() => setSyncer(true)}>
+                <ArrowsClockwise size={16} /> 从数据源同步
+              </button>
+            )}
             <button className="button secondary" onClick={() => setImporter(true)}>
               <UploadSimple size={16} /> 导入清单
             </button>
@@ -366,50 +405,7 @@ function ManageView() {
               }}
             />
           </Field>
-          {preview && (
-            <div className="import-preview">
-              <p>
-                共 {preview.total} 行：新增 {preview.created}、更新 {preview.updated}、失败 {preview.failed}
-              </p>
-              {preview.errors?.length > 0 && (
-                <ul className="import-errors">
-                  {preview.errors.slice(0, 8).map((item) => (
-                    <li key={`${item.row_no}-${item.name}`}>
-                      第 {item.row_no} 行 {item.name || ""}：{item.reason}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {preview.preview?.length > 0 && (
-                <div className="table-scroll">
-                  <table className="member-table">
-                    <thead>
-                      <tr>
-                        <th>行</th>
-                        <th>姓名</th>
-                        <th>支部</th>
-                        <th>月份</th>
-                        <th>金额</th>
-                        <th>动作</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {preview.preview.map((row) => (
-                        <tr key={`${row.row_no}-${row.name}`}>
-                          <td>{row.row_no}</td>
-                          <td>{row.name}</td>
-                          <td className="org-cell">{row.org_name}</td>
-                          <td>{row.period}</td>
-                          <td className="numeric">{row.amount}</td>
-                          <td>{row.action}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
+          {preview && <ImportPreview data={preview} />}
           <div className="modal-actions">
             <button className="button secondary" onClick={() => setImporter(null)}>
               取消
@@ -426,6 +422,87 @@ function ManageView() {
             </button>
           </div>
         </Modal>
+      )}
+
+      {syncer && (
+        <Modal title="从数据源同步" onClose={() => setSyncer(false)}>
+          {/* .inline-note 是 display:flex，内联标签会被拆成独立列把文字挤成窄条，故拼成整串 */}
+          <p className="inline-note">
+            {`将向已配置的党费数据源拉取 ${period} 的缴纳明细。口径与文件导入一致：同一人同一月只保留一条，重复同步是更新而不是新增。`}
+          </p>
+          <p className="inline-note">
+            建议先预检再落库。数据源未配置或连不上时会明确报错，不会用空结果覆盖本月台账。
+          </p>
+          {syncPreview && <ImportPreview data={syncPreview} />}
+          <div className="modal-actions">
+            <button className="button secondary" onClick={() => setSyncer(false)}>
+              取消
+            </button>
+            <button
+              className="button secondary"
+              onClick={() => runSync(true)}
+              disabled={busy === "sync-check"}
+            >
+              {busy === "sync-check" ? "拉取中…" : "预检"}
+            </button>
+            <button
+              className="button"
+              onClick={() => runSync(false)}
+              disabled={busy === "sync" || !syncPreview}
+              title={syncPreview ? "" : "请先预检"}
+            >
+              {busy === "sync" ? "同步中…" : "确认同步"}
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+/** 导入/同步共用的预检结果：同一份口径，不写两套渲染。 */
+function ImportPreview({ data }) {
+  return (
+    <div className="import-preview">
+      <p>
+        共 {data.total} 行：新增 {data.created}、更新 {data.updated}、失败 {data.failed}
+      </p>
+      {data.errors?.length > 0 && (
+        <ul className="import-errors">
+          {data.errors.slice(0, 8).map((item) => (
+            <li key={`${item.row_no}-${item.name}`}>
+              第 {item.row_no} 行 {item.name || ""}：{item.reason}
+            </li>
+          ))}
+        </ul>
+      )}
+      {data.preview?.length > 0 && (
+        <div className="table-scroll">
+          <table className="member-table">
+            <thead>
+              <tr>
+                <th>行</th>
+                <th>姓名</th>
+                <th>支部</th>
+                <th>月份</th>
+                <th>金额</th>
+                <th>动作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.preview.map((row) => (
+                <tr key={`${row.row_no}-${row.name}`}>
+                  <td>{row.row_no}</td>
+                  <td>{row.name}</td>
+                  <td className="org-cell">{row.org_name}</td>
+                  <td>{row.period}</td>
+                  <td className="numeric">{row.amount}</td>
+                  <td>{row.action}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
