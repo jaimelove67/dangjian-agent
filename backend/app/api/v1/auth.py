@@ -163,9 +163,14 @@ async def login(
 async def read_me(
     request: Request,
     user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> APIResponse[UserInfo]:
     """获取当前用户信息"""
-    return APIResponse(data=UserInfo.from_user(user), trace_id=_trace_id(request))
+    from app.services.identity_service import user_member_stage
+
+    info = UserInfo.from_user(user)
+    info.member_stage = await user_member_stage(db, str(user.id))
+    return APIResponse(data=info, trace_id=_trace_id(request))
 
 
 @router.post(

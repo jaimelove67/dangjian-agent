@@ -239,6 +239,7 @@ export function buildSchoolData() {
       developmentMaterials:
         "入党申请书、培养考察记录、党课培训证明、院系核验意见",
       archiveRequirements: "材料审核通过后，由学校授权人员逐项确认归档",
+      agentToolsEnabled: true,
       revision: 1,
     },
     schoolIndicators: SCHOOL_INDICATORS,

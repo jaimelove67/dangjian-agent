@@ -75,3 +75,29 @@ class AccountCreated(UserInfo):
     """创建结果仅包含账号信息，不返回密码或密码哈希。"""
 
     org_name: str
+
+
+class BulkAccountRow(BaseModel):
+    """批量开通的逐行结果：成功、跳过与失败都回具体原因，便于逐条修正。"""
+
+    row_no: int
+    name: str = ""
+    org: str = ""
+    username: str = ""
+    role: str = ""
+    # 账号角色只表达权限，入党积极分子/发展对象/预备党员由档案阶段区分；
+    # 预览与账号列表同口径显示，不能把积极分子说成普通党员。
+    member_profile_stage: str = ""
+    status: Literal["预检通过", "已创建", "已存在跳过", "失败"]
+    detail: str = ""
+
+
+class BulkAccountReport(BaseModel):
+    """整份清单的汇总；dry_run 为真时只做匹配与校验，不建号。"""
+
+    total: int
+    created: int
+    skipped: int
+    failed: int
+    dry_run: bool
+    rows: list[BulkAccountRow]

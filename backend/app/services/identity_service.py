@@ -25,10 +25,29 @@ ROLE_ORG_TYPES: dict[UserRole, set[str]] = {
     UserRole.SCHOOL_ADMIN: {"school"},
     UserRole.DEPARTMENT_ADMIN: {"department"},
     UserRole.BRANCH_SECRETARY: {"branch"},
-    UserRole.ORGANIZER: {"branch", "department"},
+    # 组织员即支部组织委员：只在支部一级设岗，负责材料接收、培养记录与党务办理。
+    # 院系层面的"组织员"（党务办公室主任）职能等同院系管理员，请用 department_admin 建档；
+    # 之前允许 organizer 挂 department，但数据范围按支部推导，建成后看不到任何数据。
+    UserRole.ORGANIZER: {"branch"},
     UserRole.MEMBER: {"branch"},
     UserRole.APPLICANT: {"branch"},
 }
+
+#: 角色与组织类型不匹配时的补充说明，避免"账号建得出、登录后看不到数据"的配置。
+ROLE_ORG_HINTS: dict[UserRole, str] = {
+    UserRole.SCHOOL_ADMIN: "学校管理员只能挂在学校党委",
+    UserRole.DEPARTMENT_ADMIN: "院系管理员只能挂在院系（二级党组织）",
+    UserRole.BRANCH_SECRETARY: "支部书记只能挂在支部",
+    UserRole.ORGANIZER: "支部组织委员只能挂在支部；院系层面的组织员请使用“院系管理员”角色",
+    UserRole.MEMBER: "党员账号挂在本人档案所在支部",
+    UserRole.APPLICANT: "申请人账号挂在本人档案所在支部",
+}
+
+
+def org_role_mismatch_message(role: UserRole) -> str:
+    """角色与组织类型不匹配时给出可操作的说明，而不是只说"不匹配"。"""
+    hint = ROLE_ORG_HINTS.get(role)
+    return f"所选角色与组织类型不匹配：{hint}" if hint else "所选角色与组织类型不匹配"
 
 
 _ID_CARD_PATTERN = re.compile(r"^\d{17}[\dXx]$")
@@ -663,7 +682,7 @@ class IdentityService:
             if org is None or not org.is_active:
                 raise HTTPException(422, "请选择当前租户内的有效组织")
             if required_types and org.org_type not in required_types:
-                raise HTTPException(422, "所选角色与组织类型不匹配")
+                raise HTTPException(422, org_role_mismatch_message(row.role))
         personal_roles = {UserRole.MEMBER, UserRole.APPLICANT}
         if (
             record_id
@@ -701,3 +720,23 @@ class IdentityService:
             await cancel_requests(self.db, str(tenant.id), str(row.id))
         await self.db.flush()
         return row
+
+
+async def user_member_stage(db: AsyncSession, user_id: str) -> str | None:
+    """本人党员档案的发展阶段；纯管理账号没有档案时返回 None。
+
+    账号角色只表达权限，入党积极分子、发展对象等身份由档案阶段体现。
+    登录后据此显示正确称谓，避免把积极分子显示成「党员」。
+    """
+    return (
+        (
+            await db.execute(
+                select(MemberProfile.current_stage).where(
+                    MemberProfile.user_id == str(user_id),
+                    MemberProfile.is_deleted.is_(False),
+                )
+            )
+        )
+        .scalars()
+        .first()
+    )

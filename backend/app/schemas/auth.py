@@ -36,6 +36,9 @@ class UserInfo(BaseModel):
     org_unit_id: Optional[str] = None
     email: Optional[str] = None
     phone: Optional[str] = None
+    # 本人党员档案的发展阶段（applicant / activist / candidate / probationary / member）；
+    # 账号角色只表达权限，积极分子等身份由阶段体现，两者不可混用。
+    member_stage: Optional[str] = None
 
     @classmethod
     def from_user(cls, user: Any) -> "UserInfo":

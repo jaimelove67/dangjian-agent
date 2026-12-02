@@ -411,6 +411,7 @@ class SchoolBusinessService:
             "reminder_days": 3,
             "development_materials": "按本校现行制度逐项核验",
             "archive_requirements": "独立审核后确认归档，并核对学校电子效力依据",
+            "agent_tools_enabled": True,
             **current,
         }
 

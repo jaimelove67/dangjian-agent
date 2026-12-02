@@ -1,5 +1,5 @@
 import { DEMO_PERSONAS, accountOrganizations } from "./roles.js";
-import { seedActivities, seedMembers } from "./data.js";
+import { seedActivities } from "./data.js";
 import { buildSchoolData } from "./school-data.js";
 import { extendPlatformData } from "./platform-data.js";
 import { seedDemoInfoCollections } from "./member-info.js";

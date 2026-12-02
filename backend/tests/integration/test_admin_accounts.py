@@ -380,11 +380,26 @@ def test_foreign_deleted_or_missing_organization_is_rejected(workspace, organiza
 
 @pytest.mark.parametrize(
     "role,org",
-    [("school_admin", "branch-a"), ("department_admin", "school-a"), ("member", "department-a")],
+    [
+        ("school_admin", "branch-a"),
+        ("department_admin", "school-a"),
+        ("member", "department-a"),
+        # 组织员是支部组织委员，只能挂支部；挂院系会因数据范围按支部推导而完全看不到数据。
+        ("organizer", "department-a"),
+    ],
 )
 def test_role_must_match_organization_type(workspace, role, org):
     assert create(workspace, role=role, org_unit_id=org).status_code == 422
     assert workspace.session.scalar(select(func.count(User.id))) == 1
+
+
+def test_organizer_on_department_is_rejected_with_actionable_hint(workspace):
+    """院系层面的组织员应建院系管理员；提示语要直接告诉操作人怎么改。"""
+    response = create(workspace, role="organizer", org_unit_id="department-a")
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert "支部组织委员" in detail
+    assert "院系管理员" in detail
 
 
 @pytest.mark.parametrize(

@@ -71,6 +71,18 @@ class Settings(BaseSettings):
         default=True,
         description="无制度依据时是否生成办理参考；关闭后恢复为明确拒答",
     )
+    AGENT_PLAN_RATE_LIMIT_PER_MINUTE: int = Field(
+        default=20,
+        ge=1,
+        le=600,
+        description="智能体工具规划调用每账号每分钟上限；超限时本次仅按普通问答回答",
+    )
+    AGENT_CLARIFY_THRESHOLD: float = Field(
+        default=0.55,
+        ge=0,
+        le=1,
+        description="智能体领域路由置信度低于该值时追问用户选择方向",
+    )
 
     # ==================== 日志配置 ====================
     LOG_LEVEL: str = Field(default="INFO", description="日志级别")

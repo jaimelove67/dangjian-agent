@@ -225,6 +225,8 @@ class Permission(str, Enum):
     """接口权限点（对应开发规范 8.3 接口权限要求）"""
 
     QA_ASK = "qa.ask"  # 知识问答：登录用户
+    NOTIFICATION_READ = "notification.read"  # 站内提醒收件箱：登录用户
+    NOTIFICATION_SEND = "notification.send"  # 站内提醒发送：管理角色
     KNOWLEDGE_QUERY = "knowledge.query"  # 知识库查询；普通党员仅通过制度问答检索
     KNOWLEDGE_MANAGE = "knowledge.manage"  # 知识库维护：院系级及以上管理员
     KNOWLEDGE_REVIEW = "knowledge.review"  # 公共库内容审核发布：学校级及以上管理员
@@ -289,6 +291,8 @@ _MANAGER_PERMISSIONS = frozenset(
     {
         Permission.SELF_QUERY,
         Permission.QA_ASK,
+        Permission.NOTIFICATION_READ,
+        Permission.NOTIFICATION_SEND,
         Permission.KNOWLEDGE_QUERY,
         Permission.KNOWLEDGE_MANAGE,
         Permission.KNOWLEDGE_REVIEW,
@@ -314,6 +318,8 @@ _BRANCH_PERMISSIONS = frozenset(
     {
         Permission.SELF_QUERY,
         Permission.QA_ASK,
+        Permission.NOTIFICATION_READ,
+        Permission.NOTIFICATION_SEND,
         Permission.KNOWLEDGE_QUERY,
         Permission.MEMBER_QUERY,
         Permission.STAGE_TRANSITION,
@@ -335,7 +341,12 @@ _BRANCH_PERMISSIONS = frozenset(
 _SELF_SERVICE_PERMISSIONS = frozenset({Permission.SELF_QUERY, Permission.MATERIAL_SUBMIT})
 # 基层查看能力：制度问答、只读的制度目录和学习课程。党员与申请人共用。
 _BASE_VIEW_PERMISSIONS = frozenset(
-    {Permission.QA_ASK, Permission.KNOWLEDGE_QUERY, Permission.EDUCATION_QUERY}
+    {
+        Permission.QA_ASK,
+        Permission.NOTIFICATION_READ,
+        Permission.KNOWLEDGE_QUERY,
+        Permission.EDUCATION_QUERY,
+    }
 )
 _APPLICANT_PERMISSIONS = _BASE_VIEW_PERMISSIONS | _SELF_SERVICE_PERMISSIONS
 # 不变式：申请人 ⊆ 党员 ⊆ 组织管理角色。党员要新增能力时在下方累加，
@@ -388,7 +399,8 @@ ROLE_PROFILES: dict[UserRole, RoleProfile] = {
         role=UserRole.ORGANIZER,
         knowledge_scopes=frozenset({KS_PUBLIC, KS_SCHOOL, KS_DEPARTMENT, KS_BRANCH}),
         business_scope=BS_BRANCH,
-        # 组织员负责协助登记、整理材料和草稿，不代替支部书记审核或归档会议。
+        # 支部组织委员：协助登记、整理材料和草稿，不代替支部书记审核或归档会议。
+        # 院系层面的组织员（党务办公室主任）职能等同院系管理员，使用 department_admin。
         permissions=_BRANCH_PERMISSIONS
         - frozenset({Permission.MEETING_REVIEW, Permission.MEETING_ARCHIVE}),
         data_level=DataLevel.SENSITIVE,

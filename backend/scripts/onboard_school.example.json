@@ -1,0 +1,57 @@
+{
+  "school": {
+    "name": "湖南科技职业学院",
+    "contact_name": "党委组织部李老师",
+    "contact_phone": "0731-88880000",
+    "contact_email": "dwzzb@example.edu.cn",
+    "remark": "2026 年秋季接入，先试点信息工程学院"
+  },
+  "orgs": [
+    {
+      "key": "school",
+      "name": "湖南科技职业学院党委",
+      "org_type": "school"
+    },
+    {
+      "key": "dept_info",
+      "name": "信息工程学院党总支",
+      "org_type": "department",
+      "parent": "school"
+    },
+    {
+      "key": "branch_info_staff",
+      "name": "信息工程学院教工第一党支部",
+      "org_type": "branch",
+      "parent": "dept_info"
+    },
+    {
+      "key": "branch_info_student",
+      "name": "信息工程学院学生第一党支部",
+      "org_type": "branch",
+      "parent": "dept_info"
+    }
+  ],
+  "accounts": [
+    {
+      "username": "school_admin",
+      "name": "校级管理员姓名",
+      "role": "school_admin",
+      "org": "school",
+      "password": "ChangeMe@2026"
+    },
+    {
+      "username": "dept_admin_info",
+      "name": "院系管理员姓名",
+      "role": "department_admin",
+      "org": "dept_info",
+      "password": "ChangeMe@2026"
+    },
+    {
+      "username": "branch_sec_info_staff",
+      "name": "支部书记姓名",
+      "role": "branch_secretary",
+      "org": "branch_info_staff",
+      "password": "ChangeMe@2026"
+    }
+  ]
+}

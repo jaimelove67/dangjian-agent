@@ -17,7 +17,7 @@ class UserRole(str, enum.Enum):
     SCHOOL_ADMIN = "school_admin"  # 学校管理员
     DEPARTMENT_ADMIN = "department_admin"  # 院系管理员
     BRANCH_SECRETARY = "branch_secretary"  # 支部书记
-    ORGANIZER = "organizer"  # 组织员
+    ORGANIZER = "organizer"  # 支部组织委员（支部级；院系组织员用院系管理员）
     MEMBER = "member"  # 普通党员
     APPLICANT = "applicant"  # 申请人
 

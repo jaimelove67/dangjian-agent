@@ -4,7 +4,18 @@ from contextlib import nullcontext
 from datetime import datetime
 from typing import Any, Optional, cast
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -13,7 +24,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.audit import audit_operation
 from app.core.audit import ANONYMOUS_TENANT, AuditQuery, audit_view
-from app.core.config import tenant_config
+from app.core.config import settings, tenant_config
 from app.core.constants import DataLevel
 from app.core.desensitization import mask_id_card
 from app.core.security import Permission, hash_password
@@ -31,11 +42,27 @@ from app.schemas.admin import (
     AccountMemberOption,
     AccountOrgOption,
     AccountOrgType,
+    BulkAccountReport,
+    BulkAccountRow,
 )
 from app.schemas.auth import UserInfo
 from app.schemas.common import APIResponse, ErrorCode
 from app.services.audit_export import MAX_EXPORT_ROWS, build_audit_package
-from app.services.identity_service import ROLE_ORG_TYPES, IdentityService, is_platform_admin
+from app.services.bulk_account_service import (
+    MAX_PROFILE_ROWS,
+    VALID_ROLES,
+    BulkSheetError,
+    ProfileBrief,
+    build_template,
+    match_profile,
+    read_rows,
+)
+from app.services.identity_service import (
+    ROLE_ORG_TYPES,
+    IdentityService,
+    is_platform_admin,
+    org_role_mismatch_message,
+)
 from app.services.org_scope import account_org_units as assignable_account_orgs
 
 router = APIRouter()
@@ -236,7 +263,9 @@ async def create_account(
         if organization is not None:
             expected_types = ROLE_ORG_TYPES.get(body.role)
             if expected_types and organization.org_type not in expected_types:
-                raise HTTPException(status_code=422, detail="所选角色与组织类型不匹配")
+                raise HTTPException(
+                    status_code=422, detail=org_role_mismatch_message(body.role)
+                )
 
         # 开户表单填写了登录账号时以表单为准；仅在未填写时用档案身份证号补位，
         # 兼顾学校用身份证登录的习惯与新增账号页明确填写的账号。
@@ -293,6 +322,239 @@ async def create_account(
         data=AccountCreated(
             **UserInfo.from_user(account).model_dump(),
             org_name=organization.name if organization is not None else "",
+        ),
+        trace_id=getattr(request.state, "trace_id", None),
+    )
+
+
+def _http_detail_text(exc: HTTPException) -> str:
+    """把单条开户抛出的 detail 折叠成一行可读说明。"""
+    detail = exc.detail
+    if isinstance(detail, dict):
+        return str(detail.get("message") or detail)
+    return str(detail)[:200]
+
+
+@router.get(
+    "/admin/users/bulk/template",
+    summary="下载批量开户清单模板",
+    response_class=Response,
+)
+async def download_bulk_account_template(
+    user: User = Depends(_require_identity),
+) -> Response:
+    """模板含「账号清单」与「填写说明」两个工作表，与上传解析口径同源。"""
+    content = await run_in_threadpool(build_template)
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": 'attachment; filename="bulk-accounts-template.xlsx"'
+        },
+    )
+
+
+@router.post(
+    "/admin/users/bulk",
+    response_model=APIResponse[BulkAccountReport],
+    summary="按名单批量开通账号",
+)
+async def bulk_create_accounts(
+    request: Request,
+    file: UploadFile = File(..., description="按模板填写的 .xlsx"),
+    default_password: str = Form(
+        "", description="清单未填写初始密码时使用的统一初始密码"
+    ),
+    dry_run: bool = Form(True, description="true 只预检不建号"),
+    tenant_id: Optional[str] = Query(
+        None, max_length=36, description="跨租户开户仅平台系统管理员可用"
+    ),
+    user: User = Depends(_require_identity),
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[BulkAccountReport]:
+    """按名单逐行开通本人账号，并逐行返回结果。
+
+    逐行复用单条开户端点：组织归属、角色-组织匹配、姓名以档案为准、建号即绑定
+    档案、审计日志等口径与「新增账号」完全一致；某一行失败只影响该行，
+    已成功的行已在各自事务中提交，可直接修正清单后重跑（幂等跳过已有账号）。
+    """
+    content = await file.read(settings.MAX_UPLOAD_SIZE + 1)
+    if len(content) > settings.MAX_UPLOAD_SIZE:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=(
+                f"文件大小超过限制（最大 {settings.MAX_UPLOAD_SIZE // 1024 // 1024}MB）"
+            ),
+        )
+    if not content:
+        raise HTTPException(status_code=422, detail="文件为空，请选择填好的清单")
+
+    try:
+        entries = await run_in_threadpool(read_rows, content)
+    except BulkSheetError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": ErrorCode.BUSINESS_ERROR, "message": str(exc)},
+        ) from exc
+
+    target = str((await IdentityService(db, user).tenant(tenant_id)).id)
+    # 档案与已占用账号各读一次：逐行匹配只做内存比较，避免 N 次查询。
+    with bypass_tenant_filter():
+        records = (
+            await db.execute(
+                select(
+                    MemberProfile.id,
+                    MemberProfile.name,
+                    MemberProfile.current_stage,
+                    MemberProfile.user_id,
+                    MemberProfile.id_card_no,
+                    OrgUnit.name,
+                )
+                .join(OrgUnit, OrgUnit.id == MemberProfile.org_unit_id, isouter=True)
+                .where(
+                    MemberProfile.tenant_id == target,
+                    MemberProfile.is_active.is_(True),
+                    MemberProfile.is_deleted.is_(False),
+                )
+                .limit(MAX_PROFILE_ROWS + 1)
+            )
+        ).all()
+        taken = {
+            str(row[0])
+            for row in (
+                await db.execute(select(User.username).where(User.tenant_id == target))
+            ).all()
+        }
+    if len(records) > MAX_PROFILE_ROWS:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"本租户档案超过 {MAX_PROFILE_ROWS} 条，批量开户按下标全量匹配过慢："
+                "请先在「党员档案」按支部筛选导出名单再分批开户"
+            ),
+        )
+    profiles = [
+        ProfileBrief(
+            id=str(row[0]),
+            name=str(row[1] or ""),
+            org_name=str(row[5] or ""),
+            stage=str(row[2] or ""),
+            user_id=str(row[3] or ""),
+        )
+        for row in records
+    ]
+    id_cards = {str(row[0]): str(row[4] or "") for row in records}
+
+    report_rows: list[BulkAccountRow] = []
+    created = skipped = failed = 0
+    seen: dict[str, int] = {}
+    for item in entries:
+        entry = BulkAccountRow(
+            row_no=item.row_no,
+            name=item.name,
+            org=item.org,
+            username=item.username,
+            role=item.role,
+            status="失败",
+        )
+
+        def reject(message: str) -> None:
+            entry.detail = message
+            report_rows.append(entry)
+
+        if not item.name:
+            reject("姓名为空")
+            failed += 1
+            continue
+        if item.role and item.role not in VALID_ROLES:
+            reject(f"角色只能是 {'/'.join(sorted(VALID_ROLES))}，收到「{item.role}」")
+            failed += 1
+            continue
+        if item.username and any(ch.isspace() for ch in item.username):
+            reject("登录账号不能包含空白字符")
+            failed += 1
+            continue
+        if item.username and item.username in seen:
+            reject(f"与第 {seen[item.username]} 行的登录账号重复")
+            failed += 1
+            continue
+        if item.username:
+            seen[item.username] = item.row_no
+
+        password = item.password or default_password
+        if not password:
+            reject("没有初始密码：请在清单填写，或在页面上设置统一初始密码")
+            failed += 1
+            continue
+        if not 8 <= len(password) <= 72:
+            reject("初始密码须 8–72 位")
+            failed += 1
+            continue
+
+        profile, problem = match_profile(item, profiles)
+        if problem or profile is None:
+            reject(problem or "匹配档案失败")
+            failed += 1
+            continue
+        # 逐行回带档案阶段：角色只有 member/applicant，积极分子等身份必须靠阶段表达。
+        entry.member_profile_stage = profile.stage
+        if profile.user_id:
+            entry.status = "已存在跳过"
+            entry.detail = "档案已关联账号，无需重复开通"
+            report_rows.append(entry)
+            skipped += 1
+            continue
+
+        role = item.role or ("applicant" if profile.stage == "applicant" else "member")
+        entry.role = role
+        username = item.username or id_cards.get(profile.id, "")
+        if not username:
+            reject("档案未登记身份证号：请在「登录账号」列填写学号或工号")
+            failed += 1
+            continue
+        entry.username = username
+        if username in taken:
+            reject("登录账号已被占用：请更换，或留空改用身份证号")
+            failed += 1
+            continue
+
+        if dry_run:
+            entry.status = "预检通过"
+            entry.detail = profile.org_name
+            report_rows.append(entry)
+            continue
+        try:
+            await create_account(
+                body=AccountCreateRequest(
+                    username=username,
+                    name=profile.name,
+                    password=password,
+                    role=UserRole(role),
+                    member_id=profile.id,
+                ),
+                request=request,
+                tenant_id=tenant_id,
+                user=user,
+                db=db,
+            )
+        except HTTPException as exc:
+            entry.detail = _http_detail_text(exc)
+            failed += 1
+        else:
+            entry.status = "已创建"
+            entry.detail = profile.org_name
+            created += 1
+            taken.add(username)
+        report_rows.append(entry)
+
+    return APIResponse(
+        data=BulkAccountReport(
+            total=len(entries),
+            created=created,
+            skipped=skipped,
+            failed=failed,
+            dry_run=dry_run,
+            rows=report_rows,
         ),
         trace_id=getattr(request.state, "trace_id", None),
     )

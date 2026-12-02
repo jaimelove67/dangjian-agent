@@ -413,6 +413,10 @@ async def worker_loop() -> None:
             if now - last_scan >= 60:
                 await schedule_reminders()
                 await replay()
+                from app.agent.actions import expire_pending_actions
+
+                async with async_session_maker() as cleanup_db:
+                    await expire_pending_actions(cleanup_db)
                 last_scan = now
             if not await run_once():
                 await asyncio.sleep(2)

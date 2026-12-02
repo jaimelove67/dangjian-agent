@@ -31,7 +31,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).parent.parent))
 
-from sqlalchemy import delete, func, select  # noqa: E402
+from sqlalchemy import delete, func, select, text  # noqa: E402
 
 from app.core.config import settings  # noqa: E402
 from app.db.base import Base  # noqa: E402
@@ -100,6 +100,10 @@ async def main() -> int:
         for table in delete_order():
             if args.keep_audit and table.name == AUDIT_TABLE:
                 continue
+            # 本地库可能落后于代码：模型里有、库里没有的表直接跳过，
+            # 免得分母为 0 的清理被第一张缺表整条拦住。
+            if await conn.scalar(text("select to_regclass(:name)"), {"name": table.name}) is None:
+                continue
             column = table.c.get("tenant_id") if "tenant_id" in table.c else None
             condition = column == tenant_id if column is not None else table.c.id == tenant_id
             count = await conn.scalar(select(func.count()).select_from(table).where(condition))
@@ -122,11 +126,24 @@ async def main() -> int:
         for table in delete_order():
             if args.keep_audit and table.name == AUDIT_TABLE:
                 continue
+            if await conn.scalar(text("select to_regclass(:name)"), {"name": table.name}) is None:
+                continue
             column = table.c.get("tenant_id") if "tenant_id" in table.c else None
             condition = column == tenant_id if column is not None else table.c.id == tenant_id
-            result = await conn.execute(delete(table).where(condition))
-            if result.rowcount:
-                print(f"[del] {table.name:32s} {result.rowcount:>6d}")
+            try:
+                # 用 SAVEPOINT 包一层：单表被拒（如审计只增）时事务仍可继续。
+                async with conn.begin_nested():
+                    result = await conn.execute(delete(table).where(condition))
+                    deleted = result.rowcount
+            except Exception as exc:  # noqa: BLE001
+                # PostgreSQL 上 audit_logs 由触发器保护（append only），审计留痕是设计
+                # 要求，不能为了删租户绕过；这里如实说明并继续删其余表。
+                if table.name == AUDIT_TABLE:
+                    print(f"[!] {table.name} 未删除（{type(exc).__name__}: 审计只增，属预期）")
+                    continue
+                raise
+            if deleted:
+                print(f"[del] {table.name:32s} {deleted:>6d}")
 
     storage = Path(settings.FILE_STORAGE_DIR) / tenant_id
     if args.purge_files and storage.exists():

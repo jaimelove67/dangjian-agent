@@ -7,6 +7,7 @@ export const SCHOOL_NAVIGATION = [
       ["dashboard", "全校概况"],
       ["reviews", "集中审核"],
       ["school-supervision", "问题与督办"],
+      ["notifications", "站内提醒"],
     ],
   },
   {

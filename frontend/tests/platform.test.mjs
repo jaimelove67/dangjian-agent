@@ -333,11 +333,22 @@ test("account edits reject foreign tenants, incompatible organizations and platf
       context,
     ),
   );
+  // 组织员在系统里是支部组织委员，只能挂支部；院系组织员用院系管理员建档。
+  assert.throws(
+    () =>
+      validateAccountUpdate(
+        actor,
+        account,
+        { role: "organizer", org_unit_id: "dept-10" },
+        context,
+      ),
+    /组织范围/,
+  );
   assert.doesNotThrow(() =>
     validateAccountUpdate(
       actor,
       account,
-      { role: "organizer", org_unit_id: "dept-10" },
+      { role: "organizer", org_unit_id: "test-branch" },
       context,
     ),
   );

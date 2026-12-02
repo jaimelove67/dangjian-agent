@@ -36,6 +36,19 @@ export const platformIdentityApi = {
       `/admin/users/${key(id)}` + query({ tenant_id: tenantId }),
       json("PATCH", body),
     ),
+  // 批量开户：预检与执行共用同一接口，仅 dry_run 不同，逐行返回结果。
+  bulkUserTemplate: () => request("/admin/users/bulk/template", { download: true }),
+  bulkCreateUsers: (tenantId, { file, defaultPassword = "", dryRun = true }) => {
+    const body = new FormData();
+    body.append("file", file);
+    body.append("default_password", defaultPassword);
+    body.append("dry_run", String(dryRun));
+    return request("/admin/users/bulk" + query({ tenant_id: tenantId }), {
+      method: "POST",
+      body,
+      timeout: 300000,
+    });
+  },
   audit: (params) => request("/admin/audit-logs" + query(params)),
   exportAudit: (params) =>
     request("/admin/audit-logs/export" + query(params), { download: true }),
@@ -65,9 +78,7 @@ export function accountOrgTypes(role) {
       ? ["school"]
       : role === "department_admin"
         ? ["department"]
-        : role === "organizer"
-          ? ["branch", "department"]
-          : ["branch"];
+        : ["branch"];
 }
 export function validSchoolAdmin(account, tenantId) {
   return (

@@ -7,7 +7,6 @@ import {
   Database,
   HardDrives,
   ShieldCheck,
-  GearSix,
   Key,
   EnvelopeSimple,
   Cpu,
@@ -23,7 +22,6 @@ import { newAudit } from "../role-data";
 import { platformOpsApi, validatePlatformConfig } from "../platform-ops-api";
 import {
   PageHeader,
-  PanelTitle,
   Tabs,
   Modal,
   Field,
@@ -36,6 +34,7 @@ import {
 } from "../components";
 import "../platform-ops.css";
 import { LiveBackups } from "./LiveBackups";
+import { LiveTestDataCleanup } from "./LiveTestDataCleanup";
 
 export const DEFAULT_PLATFORM_CONFIG = {
   auth: {
@@ -85,6 +84,7 @@ const operationTabs = [
   { id: "incidents", label: "接口异常" },
   { id: "jobs", label: "文件与任务" },
   { id: "backups", label: "备份与恢复" },
+  { id: "cleanup", label: "测试数据清理" },
 ];
 const JOB_STATUS = {
   failed: "失败",
@@ -203,9 +203,12 @@ export function PlatformOperations() {
   const { remote, error, loading, reload } = useOperations();
   const [tab, setTab] = useState(
       () =>
-        ({ 接口异常: "incidents", 异步任务: "jobs", 备份恢复: "backups" })[
-          routeParams?.tab
-        ] ||
+        ({
+          接口异常: "incidents",
+          异步任务: "jobs",
+          备份恢复: "backups",
+          测试数据清理: "cleanup",
+        })[routeParams?.tab] ||
         (operationTabs.some((t) => t.id === routeParams?.tab)
           ? routeParams.tab
           : "overview"),
@@ -747,6 +750,16 @@ export function PlatformOperations() {
               />
             )}
           </div>
+        ) : tab === "cleanup" ? (
+          IS_LIVE ? (
+            <LiveTestDataCleanup />
+          ) : (
+            <div className="pops-tab-content">
+              <p className="inline-note">
+                测试数据清理只在连接正式服务时可用；当前工作区未执行任何删除操作。
+              </p>
+            </div>
+          )
         ) : (
           <div className="pops-tab-content">
             {IS_LIVE && <LiveBackups />}

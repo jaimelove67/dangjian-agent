@@ -27,6 +27,7 @@ class TestInterfacePermissions:
         assert get_role_profile(UserRole.MEMBER).permissions == frozenset(
             {
                 Permission.QA_ASK,
+                Permission.NOTIFICATION_READ,
                 Permission.KNOWLEDGE_QUERY,
                 Permission.EDUCATION_QUERY,
                 Permission.SELF_QUERY,
@@ -42,6 +43,7 @@ class TestInterfacePermissions:
         assert applicant == frozenset(
             {
                 Permission.QA_ASK,
+                Permission.NOTIFICATION_READ,
                 Permission.KNOWLEDGE_QUERY,
                 Permission.EDUCATION_QUERY,
                 Permission.SELF_QUERY,

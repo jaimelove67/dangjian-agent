@@ -5,6 +5,7 @@ import {
   ShieldCheck,
   Plus,
   DownloadSimple,
+  UploadSimple,
   Key,
   WarningCircle,
   CheckCircle,
@@ -12,7 +13,12 @@ import {
 import { useApp } from "../app-context";
 import { useStore } from "../store";
 import { IS_LIVE, saveSession } from "../api";
-import { ROLE_INFO, accountOrganizations, hasPermission } from "../roles";
+import {
+  ROLE_INFO,
+  accountOrganizations,
+  accountRoleLabel,
+  hasPermission,
+} from "../roles";
 import { newAudit } from "../role-data";
 import {
   platformIdentityApi as api,
@@ -37,6 +43,8 @@ import {
   exportCsv,
   downloadBlob,
 } from "../components";
+import { OrgTreeEditor } from "../components/OrgTreeEditor";
+import { BulkAccountDialog } from "../components/BulkAccountDialog";
 import "../platform-identity.css";
 import { PasswordRequests } from "../components/PasswordRequests";
 import { usePasswordState } from "../password-hooks";
@@ -506,6 +514,12 @@ export function PlatformTenants() {
                         </button>
                         <button
                           className="text-button link"
+                          onClick={() => open("orgs", t)}
+                        >
+                          组织
+                        </button>
+                        <button
+                          className="text-button link"
                           onClick={() => open("edit", t)}
                         >
                           编辑
@@ -548,7 +562,9 @@ export function PlatformTenants() {
                   : "停用学校租户"
                 : modal.mode === "admins"
                   ? "学校管理员"
-                  : "学校租户详情"
+                  : modal.mode === "orgs"
+                    ? `${selected?.name || "学校"} · 组织结构`
+                    : "学校租户详情"
           }
           wide={modal.mode !== "toggle"}
           onClose={() => !busy && setModal(null)}
@@ -660,6 +676,8 @@ export function PlatformTenants() {
                 </button>
               </div>
             </>
+          ) : modal.mode === "orgs" ? (
+            <OrgTreeEditor tenantId={selected.id} />
           ) : (
             <>
               <div className="identity-detail-banner">
@@ -715,7 +733,7 @@ export function PlatformTenants() {
                   <div className="identity-handoff">
                     <strong>由学校管理员在学校端办理</strong>
                     <p>
-                      平台管理员完成学校开通和校级管理员授权后，学校登录本校账号进入“组织与党员 → 党员档案与材料”，下载名册模板并按当前组织权限导入。
+                      平台管理员完成学校开通、组织结构维护和校级管理员授权后，学校登录本校账号进入“组织与党员 → 党员档案与材料”，下载名册模板并按当前组织权限导入。
                     </p>
                     <ol>
                       <li>下载导入模板，按模板填写姓名、所属组织和当前发展阶段。</li>
@@ -775,7 +793,7 @@ export function PlatformTenants() {
               ) : (
                 <Empty
                   title="尚无有效校级管理员"
-                  description="请在账号与权限中选择该学校，创建校级管理员并授权学校组织。"
+                  description="先在本行「组织」中建立学校根组织，再到“账号与权限”创建校级管理员并授权学校组织。"
                 />
               )}
               {IS_LIVE && (
@@ -1259,18 +1277,37 @@ export function PlatformAccounts() {
               : "维护各类账号的基本信息、业务角色、组织归属、访问状态与密码"
           }
           action={
-            <button
-              className="button primary"
-              disabled={
-                !selectedTenant ||
-                selectedTenant.is_active === false ||
-                remote.loading
-              }
-              onClick={() => open("edit")}
-            >
-              <Plus size={18} />
-              新增账号
-            </button>
+            <div className="page-header-actions">
+              {IS_LIVE && (
+                <button
+                  className="button secondary"
+                  disabled={
+                    !selectedTenant ||
+                    selectedTenant.is_active === false ||
+                    remote.loading
+                  }
+                  onClick={() => {
+                    setError(null);
+                    setModal({ mode: "bulk" });
+                  }}
+                >
+                  <UploadSimple size={18} />
+                  批量开通
+                </button>
+              )}
+              <button
+                className="button primary"
+                disabled={
+                  !selectedTenant ||
+                  selectedTenant.is_active === false ||
+                  remote.loading
+                }
+                onClick={() => open("edit")}
+              >
+                <Plus size={18} />
+                新增账号
+              </button>
+            </div>
           }
         />
         <div className="identity-tenant-scope">
@@ -1388,7 +1425,7 @@ export function PlatformAccounts() {
                     </td>
                     <td>
                       <Badge tone="blue">
-                        {ROLE_INFO[a.role]?.label || a.role}
+                        {accountRoleLabel(a)}
                       </Badge>
                     </td>
                     <td>
@@ -1534,7 +1571,15 @@ export function PlatformAccounts() {
             : "平台管理员可管理全部租户账号；学校管理员可在本校范围内创建业务角色账号（含院系、支部），但不能创建平台管理员。修改保留审计记录，原密码不展示，当前账号权限和最后一位有效管理员受保护。"}
         </p>
       </section>
-      {modal && (
+      {modal?.mode === "bulk" && (
+        <BulkAccountDialog
+          tenantId={tenantId}
+          tenantName={selectedTenant?.name}
+          onClose={() => setModal(null)}
+          onDone={() => remote.reload()}
+        />
+      )}
+      {modal && modal.mode !== "bulk" && (
         <Modal
           title={
             {
@@ -1623,7 +1668,14 @@ export function PlatformAccounts() {
                       ))}
                     </select>
                     {!orgOptions.length && (
-                      <small>该学校尚无此类组织，请先维护学校组织结构。</small>
+                      <small>
+                        该学校尚无此类组织，请先到“租户管理 → 组织”维护组织结构。
+                      </small>
+                    )}
+                    {formRole === "organizer" && (
+                      <small>
+                        支部组织委员只能挂支部；院系层面的组织员（党务办公室主任）请选择“院系管理员”角色建档。
+                      </small>
                     )}
                     {personalOrgLocked && (
                       <small>

@@ -69,4 +69,5 @@ class Rules(Input):
     reminder_days: int = Field(ge=0, le=60)
     development_materials: str = Field(min_length=1, max_length=2000)
     archive_requirements: str = Field(min_length=1, max_length=2000)
+    agent_tools_enabled: bool = True
     reason: str = Field(min_length=1, max_length=500)

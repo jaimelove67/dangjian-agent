@@ -24,7 +24,7 @@ from app.models.external import ExternalFetchState, ExternalUpdate
 from app.models.knowledge import KnowledgeDoc
 from app.models.org import OrgUnit
 from app.models.tenant import Tenant
-from app.models.user import User
+from app.models.user import User, UserRole
 
 #: 仅允许官方公开来源。新增来源必须同时加入域名白名单，不能接受任意 URL。
 EXTERNAL_SOURCES: tuple[tuple[str, str, str], ...] = (
@@ -508,14 +508,18 @@ async def _publish_knowledge_doc(
     if existing is not None:
         return existing
     published = row.published_at.date() if row.published_at else date.today()
+    # 共享公共库只能由平台管理员维护（与 POST /knowledge-docs 的入库校验同口径）：
+    # 学校管理员采用的资料归本校、标成学校可见。否则某校按自己的关注方向抓来的
+    # 资料会顺着公共库分支外泄给全平台，别校会把它当成本校问答依据。
+    shared_public = user.role == UserRole.SYSTEM_ADMIN
     doc = KnowledgeDoc(
         tenant_id=str(user.tenant_id),
         doc_id=doc_id,
         file_name="外部资料链接",
         title=row.title,
         issuer=row.source_name,
-        level="central",
-        visibility="public",
+        level="central" if shared_public else "school",
+        visibility="public" if shared_public else "school",
         security_level="public",
         effective_date=published,
         status="effective",
@@ -528,6 +532,7 @@ async def _publish_knowledge_doc(
         summary=row.summary or row.title,
         doc_metadata={
             "external": True,
+            "shared_public": shared_public,
             "source_name": row.source_name,
             "source_url": row.source_url,
             "external_update_id": str(row.id),
