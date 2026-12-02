@@ -31,6 +31,7 @@ const ReviewCenter = lazyNamed(() => import("./pages/ReviewCenter"), "ReviewCent
 const DevelopmentWorkbench = lazyNamed(() => import("./pages/DevelopmentWorkbench"), "DevelopmentWorkbench");
 const Notifications = lazyNamed(() => import("./pages/Notifications"), "Notifications");
 const Administration = lazyNamed(() => import("./pages/Administration"), "Administration");
+const PartyFee = lazyNamed(() => import("./pages/PartyFee"), "PartyFee");
 
 const loadMembers = () => import("./pages/Members");
 const Organization = lazyNamed(loadMembers, "Organization");
@@ -100,6 +101,10 @@ export function RouteView({ route, session, school, isLive, onLogout }) {
       return <MaterialInbox />;
     case "notifications":
       return <Notifications />;
+    case "party-fee":
+    case "self-fee":
+      // 同一组件按权限切换形态：有台账权限走管理视图，否则只看本人记录
+      return <PartyFee />;
     case "reviews":
       return school && !isLive ? <SchoolRecordsPage mode="reviews" /> : <ReviewCenter />;
     case "school-supervision":

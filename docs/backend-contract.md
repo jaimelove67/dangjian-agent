@@ -58,6 +58,7 @@
 | 发展闸门与台账 | `/member-full/profiles/{id}/political-reviews`、`/trainings`、`/procedures`、`/scoring` | 政审、集中培训与程序事实只增不改；缺项提示补录，阶段流转不默认通过 |
 | 备份恢复 | `GET/POST /admin/backups`、`GET /admin/backups/{id}/file` | 默认关闭；真实加密备份、持久结果及只写新目标的隔离恢复，见 [运维契约](backup-operations.md) |
 | 测试数据清理 | `POST /admin/test-data-cleanup` | 仅平台管理员；按会议、个人材料或发展材料编号预演并软删除，必须填写原因并保留审计，不提供批量删除 |
+| 党费台账 | `GET /party-fee/overview`、`GET /party-fee/roster`、`POST /party-fee/payments`、`DELETE /party-fee/payments/{profile_id}?period=`、`POST /party-fee/import`（multipart file + dry_run）、`POST /party-fee/remind`、`GET /party-fee/export.csv`、`GET /party-fee/template`、`GET /party-fee/my` | 只记实缴、不推算应缴金额；应缴人数 = 在册预备党员 + 正式党员；一人一月一条，重复登记/导入走更新。导入先 dry_run 预检（≤2000 行，CSV/XLSX）。台账权限 `party_fee.query/manage`，本人 `party_fee.self`（申请人无） |
 
 上述路径均附加 `/api/v1` 前缀，表中的分组路径不是穷尽的 OpenAPI 清单。年度考核当前还包括指标版本、责任任务、真实文件佐证、独立审核、年度计划、提醒办理和单独归档。页面可打开、接口存在与完整业务闭环分别验收，执行结果及限制见联调报告。
 

@@ -19,6 +19,7 @@ export const SCHOOL_NAVIGATION = [
       ["members", "党员名册与归属"],
       ["member-info", "党员信息采集"],
       ["archive", "党员档案与材料"],
+      ["party-fee", "党费缴纳"],
     ],
   },
   {

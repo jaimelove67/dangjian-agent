@@ -23,6 +23,8 @@ const branchPermissions = [
   "assessment.query",
   "assessment.manage",
   "assessment.export",
+  "party_fee.query",
+  "party_fee.manage",
   "admin.review",
 ];
 const managerPermissions = [
@@ -83,7 +85,8 @@ export const ROLE_INFO = {
     label: "普通党员",
     scope: "self",
     subtitle: "查看本人档案、提交个人材料、查阅制度依据",
-    permissions: selfPermissions,
+    // 党费只对党员开放：申请人尚未成为党员，不缴党费，故不能放进 selfPermissions
+    permissions: [...selfPermissions, "party_fee.self"],
   },
   applicant: {
     label: "入党申请人",
@@ -99,6 +102,7 @@ export const SELF_ROUTES = new Set([
   "notifications",
   "self-archive",
   "self-materials",
+  "self-fee",
   "assistant",
 ]);
 // 主题党日向党员开放只读与报名，不向入党申请人开放。

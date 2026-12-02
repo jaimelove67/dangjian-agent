@@ -46,6 +46,7 @@ from app.models.member import (  # noqa: F401
     MemberVote,
 )
 from app.models.org import OrgUnit  # noqa: F401
+from app.models.party_fee import PartyFeePayment  # noqa: F401
 from app.models.qa_session import QASession  # noqa: F401
 from app.models.qa_agent_action import QaAgentAction  # noqa: F401
 from app.models.internal_notification import (  # noqa: F401

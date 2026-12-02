@@ -32,6 +32,8 @@ class TestInterfacePermissions:
                 Permission.EDUCATION_QUERY,
                 Permission.SELF_QUERY,
                 Permission.MATERIAL_SUBMIT,
+                # 党员本人可查自己的党费缴纳记录；申请人没有这一项
+                Permission.PARTY_FEE_SELF,
             }
         )
 

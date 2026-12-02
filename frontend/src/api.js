@@ -351,6 +351,40 @@ export const backend = {
   notificationUnread: () => request("/notifications/unread"),
   notificationRecipients: (query = "") =>
     request(`/notifications/recipients?query=${encodeURIComponent(query)}`),
+  // 党费台账：只登记实缴，应缴口径按在册党员人数，金额不参与进度计算
+  partyFeeOverview: (period = "") =>
+    request(`/party-fee/overview${period ? `?period=${encodeURIComponent(period)}` : ""}`),
+  partyFeeRoster: ({ period = "", orgUnitId = "", status = "", keyword = "" } = {}) => {
+    const query = new URLSearchParams();
+    if (period) query.set("period", period);
+    if (orgUnitId) query.set("org_unit_id", orgUnitId);
+    if (status) query.set("status", status);
+    if (keyword) query.set("keyword", keyword);
+    const suffix = query.toString();
+    return request(`/party-fee/roster${suffix ? `?${suffix}` : ""}`);
+  },
+  partyFeeRecord: (payload) =>
+    request("/party-fee/payments", { method: "POST", body: JSON.stringify(payload) }),
+  partyFeeCancel: (profileId, period) =>
+    request(
+      `/party-fee/payments/${encodeURIComponent(profileId)}?period=${encodeURIComponent(period)}`,
+      { method: "DELETE" },
+    ),
+  partyFeeImport: ({ file, dryRun = true }) => {
+    const body = new FormData();
+    body.append("file", file);
+    body.append("dry_run", String(dryRun));
+    return request("/party-fee/import", { method: "POST", body, timeout: 120000 });
+  },
+  partyFeeRemind: (payload) =>
+    request("/party-fee/remind", { method: "POST", body: JSON.stringify(payload) }),
+  partyFeeTemplate: () => request("/party-fee/template", { download: true }),
+  partyFeeExport: (period = "") =>
+    request(
+      `/party-fee/export.csv${period ? `?period=${encodeURIComponent(period)}` : ""}`,
+      { download: true },
+    ),
+  partyFeeMine: () => request("/party-fee/my"),
   knowledge: () => request("/knowledge-docs?page=1&page_size=100"),
   uploadKnowledge: (file) => {
     const body = new FormData();

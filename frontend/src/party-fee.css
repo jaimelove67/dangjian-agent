@@ -1,0 +1,36 @@
+/* 党费台账：只补页面独有的三个小块，其余沿用 pages.css 的表格与卡片 */
+
+/* 单元格内多个文字按钮：默认行内紧挨会挤在一起，这里统一间距 */
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+}
+
+/* 导入预检结果：结论一行 + 错误清单 + 预览表 */
+.import-preview {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #edf0f4;
+}
+
+.import-preview > p {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #3d4652;
+}
+
+.import-errors {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  color: #b4462f;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+/* 预检预览表可能很长，限制高度，避免把弹窗撑到屏幕外 */
+.import-preview .table-scroll {
+  max-height: 260px;
+  overflow: auto;
+}

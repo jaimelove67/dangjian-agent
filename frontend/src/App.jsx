@@ -30,6 +30,7 @@ import {
   MagnifyingGlass,
   ShieldCheck,
   Question,
+  Wallet,
 } from "@phosphor-icons/react";
 import { StoreProvider, useStore } from "./store";
 import { IS_LIVE, backend, getSession, saveSession, clearSession } from "./api";
@@ -165,6 +166,14 @@ export const NAV = [
     roles: ["member", "applicant"],
   },
   {
+    id: "self-fee",
+    label: "我的党费",
+    icon: Wallet,
+    section: "本人服务",
+    permission: "party_fee.self",
+    roles: ["member"],
+  },
+  {
     id: "reviews",
     label: "审核工作台",
     icon: ClipboardText,
@@ -243,6 +252,13 @@ export const NAV = [
     label: "党员档案",
     icon: IdentificationCard,
     permission: "member.query",
+  },
+  {
+    id: "party-fee",
+    label: "党费缴纳",
+    icon: Wallet,
+    permission: "party_fee.query",
+    section: "党务管理",
   },
   {
     id: "knowledge",

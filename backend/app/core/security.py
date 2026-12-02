@@ -245,6 +245,9 @@ class Permission(str, Enum):
     ASSESSMENT_CONFIGURE = "assessment.configure"
     ASSESSMENT_REVIEW = "assessment.review"
     ASSESSMENT_EXPORT = "assessment.export"
+    PARTY_FEE_QUERY = "party_fee.query"  # 党费台账查看与导出：支部书记及以上
+    PARTY_FEE_MANAGE = "party_fee.manage"  # 党费登记、导入与催缴：支部书记及以上
+    PARTY_FEE_SELF = "party_fee.self"  # 查看本人党费缴纳记录：党员本人
     STUDY_QUERY = "study.query"
     STUDY_MANAGE = "study.manage"
     STUDY_REVIEW = "study.review"
@@ -285,7 +288,7 @@ _BUSINESS_SCOPE_ORDER = {BS_SELF: 0, BS_BRANCH: 1, BS_DEPARTMENT: 2, BS_SCHOOL: 
 
 # 合并权限集合，便于复用
 _ALL_PERMISSIONS = frozenset(Permission) - frozenset(
-    {Permission.SELF_QUERY, Permission.MATERIAL_SUBMIT}
+    {Permission.SELF_QUERY, Permission.MATERIAL_SUBMIT, Permission.PARTY_FEE_SELF}
 )
 _MANAGER_PERMISSIONS = frozenset(
     {
@@ -311,6 +314,9 @@ _MANAGER_PERMISSIONS = frozenset(
         Permission.ASSESSMENT_MANAGE,
         Permission.ASSESSMENT_REVIEW,
         Permission.ASSESSMENT_EXPORT,
+        Permission.PARTY_FEE_QUERY,
+        Permission.PARTY_FEE_MANAGE,
+        Permission.PARTY_FEE_SELF,
         Permission.REVIEW_MANAGE,
     }
 )
@@ -332,6 +338,9 @@ _BRANCH_PERMISSIONS = frozenset(
         Permission.ASSESSMENT_QUERY,
         Permission.ASSESSMENT_MANAGE,
         Permission.ASSESSMENT_EXPORT,
+        Permission.PARTY_FEE_QUERY,
+        Permission.PARTY_FEE_MANAGE,
+        Permission.PARTY_FEE_SELF,
         Permission.REVIEW_MANAGE,
     }
 )
@@ -351,7 +360,8 @@ _BASE_VIEW_PERMISSIONS = frozenset(
 _APPLICANT_PERMISSIONS = _BASE_VIEW_PERMISSIONS | _SELF_SERVICE_PERMISSIONS
 # 不变式：申请人 ⊆ 党员 ⊆ 组织管理角色。党员要新增能力时在下方累加，
 # 不允许出现"低角色看得到、高角色看不到"的交叉集合。
-_MEMBER_PERMISSIONS = _APPLICANT_PERMISSIONS
+# 党费只对党员开放：申请人尚未成为党员，不缴党费，因此不能放进 _APPLICANT_PERMISSIONS。
+_MEMBER_PERMISSIONS = _APPLICANT_PERMISSIONS | frozenset({Permission.PARTY_FEE_SELF})
 
 # 角色画像（对应框架文档 9.1 角色与数据范围表）
 ROLE_PROFILES: dict[UserRole, RoleProfile] = {
