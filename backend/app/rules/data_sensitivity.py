@@ -30,7 +30,10 @@ except Exception:  # pragma: no cover - 环境未装 PyYAML
 from app.core.constants import DataLevel
 from app.core.security import resolve_data_level
 
-DEFAULT_CONFIG_PATH = "config/business_rules.yaml"
+#: 规则文件按包位置定位，不依赖进程工作目录——否则换个 cwd 启动就静默读不到规则。
+DEFAULT_CONFIG_PATH = str(
+    Path(__file__).resolve().parents[2] / "config" / "business_rules.yaml"
+)
 
 LEVEL_ORDER: tuple[DataLevel, ...] = (
     DataLevel.PUBLIC,

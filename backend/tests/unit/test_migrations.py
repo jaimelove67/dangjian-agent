@@ -5,6 +5,7 @@
 """
 
 import io
+from pathlib import Path
 
 import pytest
 from alembic import command
@@ -18,9 +19,11 @@ def offline_sql() -> str:
     以编程方式构造 Config（不读取 alembic.ini），避免 Windows 中文
     locale（GBK）解析 UTF-8 注释时出错。
     """
+    backend = Path(__file__).resolve().parents[2]
     config = Config()
-    config.set_main_option("script_location", "migrations")
-    config.set_main_option("prepend_sys_path", ".")
+    # 用绝对路径，测试从仓库根或 backend/ 下跑结果一致
+    config.set_main_option("script_location", str(backend / "migrations"))
+    config.set_main_option("prepend_sys_path", str(backend))
     config.set_main_option(
         "sqlalchemy.url", "postgresql://user:pass@localhost:5432/party_agent_test"
     )

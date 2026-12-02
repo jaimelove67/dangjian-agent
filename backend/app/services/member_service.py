@@ -6,6 +6,7 @@
 
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -99,7 +100,7 @@ from app.services.org_scope import visible_org_units
 from app.utils.snapshot import record_snapshot as row_data
 
 DECISION_BOUNDARY = STAGE_TRANSITION_NOTE
-BATCH_RULES_PATH = "config/business_rules.yaml"
+BATCH_RULES_PATH = str(Path(__file__).resolve().parents[2] / "config" / "business_rules.yaml")
 #: 识别文本的边界说明：随文本一起返回，界面必须显示——识别不是原件
 OCR_BOUNDARY_NOTE = (
     "以下文字由系统从扫描件识别/抽取，可能存在误差或错字；"
@@ -3462,6 +3463,16 @@ class MemberDevelopment:
         profile = await self.profile(body.profile_id)
         catalog = _load_scoring_rules()
         weights = tenant_config.get(self.tenant_id, "scoring_weights", {}) or catalog["weights"]
+        if not weights:
+            # 规则文件缺失时不能静默出“全部无证据”的空评分——那会被误读成
+            # “这个人没材料”，实际是部署包漏了配置。
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "评分规则未加载：读不到 scoring_rules.weights，"
+                    f"请检查 {BATCH_RULES_PATH}"
+                ),
+            )
         conditions = [
             MemberCultivation.tenant_id == self.tenant_id,
             MemberCultivation.profile_id == str(profile.id),

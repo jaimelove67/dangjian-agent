@@ -1740,6 +1740,19 @@ async def test_scoring_uses_only_requested_year_evidence_and_risks(member_data):
 
 
 @pytest.mark.asyncio
+async def test_scoring_refuses_when_rule_file_missing(member_data, monkeypatch):
+    """规则文件读不到时必须报错，不能静默返回“全部维度无证据”的空评分。"""
+    from app.services import member_service as service_module
+
+    monkeypatch.setattr(service_module, "BATCH_RULES_PATH", "config/not-there.yaml")
+    service, _ = member_data
+    with pytest.raises(HTTPException) as error:
+        await service.scoring(ScoringRequest(profile_id="own", year=2026))
+    assert error.value.status_code == 503
+    assert "评分规则未加载" in error.value.detail
+
+
+@pytest.mark.asyncio
 async def test_material_review_retains_both_reviewers_and_opinions(member_data):
     service, db = member_data
     material = MemberMaterial(
