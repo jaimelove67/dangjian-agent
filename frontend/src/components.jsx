@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { Component, useEffect, useId, useRef } from "react";
 import {
   MagnifyingGlass,
   X,
@@ -111,6 +111,33 @@ export function Tabs({ items, active, onChange, compact = false }) {
     </div>
   );
 }
+export class PageErrorBoundary extends Component {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error, info) {
+    console.error("page_render_failed", error, info?.componentStack);
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <section className="panel workspace-panel">
+        <h2>页面加载失败</h2>
+        <p className="body-copy">
+          当前页面无法显示，请刷新后重试；如持续失败，请联系管理员。
+        </p>
+        <button className="button primary" onClick={() => window.location.reload()}>
+          刷新页面
+        </button>
+      </section>
+    );
+  }
+}
+
 export function Modal({
   title,
   children,
@@ -120,6 +147,7 @@ export function Modal({
   className = "",
 }) {
   const ref = useRef(null);
+  const titleId = useId();
   useEffect(() => {
     const dialog = ref.current;
     dialog.showModal();
@@ -145,10 +173,10 @@ export function Modal({
             onClose();
         }
       }}
-      aria-labelledby="modal-title"
+      aria-labelledby={titleId}
     >
       <div className="modal-heading">
-        <h2 id="modal-title">{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         <button className="icon-button" aria-label="关闭弹窗" onClick={onClose}>
           <X size={21} />
         </button>

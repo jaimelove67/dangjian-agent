@@ -1,5 +1,5 @@
 .home-workspace { display: grid; gap: 18px; min-width: 0; }
-.home-banner { min-height: 120px; position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 32px 30px; background: #fff4e9 url('/assets/home-campus-banner.png') center 86% / cover no-repeat; border-radius: 7px; overflow: hidden; }
+.home-banner { min-height: 120px; position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 32px 30px; background: #fff4e9 url('./assets/images/home-campus-banner.webp') center 86% / cover no-repeat; border-radius: 7px; overflow: hidden; }
 .home-banner > div { position: relative; z-index: 1; min-width: 0; }
 .home-banner h1 { font-size: 30px; line-height: 1.4; color: #a71420; margin: 0 0 7px; font-weight: 750; }
 .home-banner p { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: #33282a; margin: 0; font-size: 14px; line-height: 1.7; }

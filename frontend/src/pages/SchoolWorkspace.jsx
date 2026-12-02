@@ -4,17 +4,13 @@ import {
   ArrowUpRight,
   Bell,
   BookOpen,
-  CalendarBlank,
   CheckCircle,
   ClipboardText,
   DownloadSimple,
   FileText,
   GraduationCap,
   Plus,
-  ShieldCheck,
-  TreeStructure,
   UsersThree,
-  WarningCircle,
   Clock,
 } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
@@ -30,7 +26,7 @@ import { useManagedWorkspace } from "../role-hooks";
 import { hasPermission, roleLabel } from "../roles";
 import { newAudit } from "../role-data";
 import { reviewDemoMeeting } from "../role-actions";
-import { STAGES, notices } from "../data";
+import { STAGES } from "../data";
 import {
   BUSINESS_TYPES,
   SCHOOL_YEAR,
@@ -977,7 +973,6 @@ export function SchoolRecordsPage({ mode = "supervision" }) {
 
 export function SchoolDevelopment() {
   const { navigate } = useApp();
-  const { data } = useStore();
   const w = useSchoolWorkspace();
   const [filters, setFilters] = useSchoolFilters({ business: "党员发展" });
   const [tab, setTab] = useState("人员与阶段");
@@ -1459,7 +1454,6 @@ function SchoolIndicators({ year = SCHOOL_YEAR }) {
 }
 
 export function SchoolStatistics() {
-  const { navigate } = useApp();
   const w = useSchoolWorkspace();
   const [filters, setFilters] = useSchoolFilters();
   const [detail, setDetail] = useState(null);
@@ -1607,6 +1601,7 @@ export function SchoolManagement({ mode }) {
       reminderDays: Number(f.get("reminderDays")),
       developmentMaterials: f.get("developmentMaterials").trim(),
       archiveRequirements: f.get("archiveRequirements").trim(),
+      agentToolsEnabled: f.has("agentToolsEnabled"),
       revision: rules.revision + 1,
     };
     if (
@@ -1846,6 +1841,13 @@ export function SchoolManagement({ mode }) {
               defaultValue={rules.archiveRequirements}
               required
               maxLength={2000}
+            />
+          </Field>
+          <Field label="允许智能体读取本校业务数据并生成待确认草稿">
+            <input
+              type="checkbox"
+              name="agentToolsEnabled"
+              defaultChecked={rules.agentToolsEnabled !== false}
             />
           </Field>
           {error && <ErrorBox error={error} />}

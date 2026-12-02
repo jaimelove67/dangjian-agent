@@ -18,6 +18,8 @@ import {
   CheckCircle,
   Clock,
 } from "@phosphor-icons/react";
+import campusHero from "../assets/images/campus-hero.webp";
+import assistantAvatar from "../assets/images/assistant-avatar.webp";
 import { useApp } from "../app-context";
 import { useStore } from "../store";
 import { IS_LIVE, backend } from "../api";
@@ -113,7 +115,7 @@ export function Dashboard() {
       <div className="dashboard-hero-row">
         <div className="campus-banner">
           <img
-            src="/assets/campus-hero.png"
+            src={campusHero}
             alt="立校为党育人，为国育才。以高质量党建引领一流大学建设。"
           />
           <span className="banner-pagination">
@@ -128,7 +130,7 @@ export function Dashboard() {
             <h2>党建智能体</h2>
           </div>
           <div className="assistant-intro">
-            <img src="/assets/assistant-avatar.png" alt="党建智能助手" />
+            <img src={assistantAvatar} alt="党建智能助手" />
             <div>
               <h3>您好，我是高校党建智能体</h3>
               <p>

@@ -11,9 +11,22 @@
     "dev:backend": "node scripts/dev.mjs backend",
     "dev:all": "node scripts/dev.mjs all",
     "build": "npm --workspace frontend run build:sites && node scripts/prepare-sites-build.mjs",
+    "check:budget": "node scripts/check-bundle-budget.mjs",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "check:release": "node scripts/check-release.mjs",
+    "lint": "npm --workspace frontend run lint",
+    "test:ui": "npm --workspace frontend run test:ui",
     "build:frontend": "npm --workspace frontend run build",
     "preview": "npm --workspace frontend run preview",
     "test": "npm --workspace frontend test && node --test tests/dev.test.mjs tests/dependency-locks.test.mjs",
     "test:sites": "node --test tests/sites-worker.test.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "playwright": "1.64.0"
   }
 }

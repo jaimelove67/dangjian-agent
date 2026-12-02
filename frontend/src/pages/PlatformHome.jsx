@@ -12,7 +12,6 @@ import {
   ShieldCheck,
   HardDrives,
   GearSix,
-  ChartBar,
 } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import { useStore } from "../store";

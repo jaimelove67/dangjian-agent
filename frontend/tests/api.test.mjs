@@ -174,7 +174,7 @@ test("personal submission sends original file and stable idempotency key as mult
   });
 });
 test("received originals use the explicit roster and material identifiers", async () => {
-  globalThis.fetch = async (url, options) => {
+  globalThis.fetch = async (url) => {
     assert.equal(
       url,
       "/api/v1/member/roster/profile%2F1/materials/material%201/file",

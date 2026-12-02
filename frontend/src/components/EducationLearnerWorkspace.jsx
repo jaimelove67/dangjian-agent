@@ -5,11 +5,12 @@ import { ResourceState } from "./BusinessForms";
 import { rows } from "../business-api";
 import { formatBusinessTime } from "../business-time";
 import { hasEducationNotes } from "../education-local";
+import courseCover from "../assets/images/learning-campus-autumn.webp";
 
 const PAGE_SIZE = 3;
 const states = [["", "全部"], ["enrolled", "学习中"], ["not_started", "未开始"], ["completed", "已完成"]];
 const stateOf = course => !course.own || course.own.status === "cancelled" ? "not_started" : course.own.status;
-const COURSE_COVER = "/assets/learning-campus-autumn.webp";
+const COURSE_COVER = courseCover;
 const dateOf = value => formatBusinessTime(value).slice(0, 10);
 
 function CourseRow({ course, resume = false, onSelect }) {

@@ -41,7 +41,7 @@ export const educationState = data => data.education || seedEducation();
 const ownEnrollment = (state, user, id) => state.enrollments.find(e => e.tenant_id === user.tenant_id && e.user_id === user.id && e.offering_id === id);
 function progressView(enrollment, record) {
   if (!enrollment) return null;
-  const { last_tick, watched_segments, ...publicProgress } = enrollment.progress;
+  const { _last_tick, _watched_segments, ...publicProgress } = enrollment.progress;
   const result = { id: enrollment.id, status: enrollment.status, points: enrollment.points, ...publicProgress };
   if (record && result.attempts && !result.exam_review) result.exam_review = examReview(record.content.questions || []);
   return result;

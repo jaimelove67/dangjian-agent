@@ -12,7 +12,6 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       output: {
         manualChunks: {
-          charts: ["recharts"],
           icons: [
             "@phosphor-icons/react",
             "@iconify/react",

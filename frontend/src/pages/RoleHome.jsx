@@ -10,16 +10,14 @@ import {
   IdentificationCard,
   SquaresFour,
   ChartBar,
-  Clock,
   CheckCircle,
-  Sparkle,
 } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import { useStore } from "../store";
 import { IS_LIVE, backend } from "../api";
 import { roleApi } from "../role-api";
 import { useManagedWorkspace } from "../role-hooks";
-import { ROLE_INFO, scopeLabel, roleLabel, memberInScope } from "../roles";
+import { scopeLabel, roleLabel } from "../roles";
 import { PanelTitle, Badge, ErrorBox, Empty } from "../components";
 import { PublicationsPanel } from "../components/PublicationsPanel";
 import { HomeBanner, HomeAssistant } from "../components/HomeWorkspace";

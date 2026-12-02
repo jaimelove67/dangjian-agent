@@ -1,4 +1,5 @@
-import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
+import loginCampus from "./assets/images/login-campus.webp";
 import { AppContext, useApp } from "./app-context";
 import { Icon } from "@iconify/react";
 import hammerSickle from "@iconify-icons/mdi/hammer-sickle";
@@ -29,7 +30,6 @@ import {
   MagnifyingGlass,
   ShieldCheck,
   Question,
-  X,
 } from "@phosphor-icons/react";
 import { StoreProvider, useStore } from "./store";
 import { IS_LIVE, backend, getSession, saveSession, clearSession } from "./api";
@@ -37,73 +37,27 @@ import {
   Modal,
   ErrorBox,
   Field,
-  Badge,
   Empty,
   PageHeader,
   Loading,
+  PageErrorBoundary,
 } from "./components";
-import { Dashboard } from "./pages/Dashboard";
-import { RoleHome } from "./pages/RoleHome";
-import { AccountSettings } from "./pages/AccountSettings";
 import { PasswordDialog } from "./components/PasswordSecurity";
 import { HelpCenter, RoleOnboarding } from "./components/ProjectGuide";
+import { RouteView } from "./routes";
+import { SigninScreen } from "./pages/SigninPage";
 import {
   canChangeOwnPassword,
   demoPasswordService,
   subscribePasswordSecurity,
 } from "./password-security";
 import {
-  SchoolDashboard,
-  SchoolRecordsPage,
-  SchoolDevelopment,
-  SchoolStatistics,
-  SchoolNotices,
-  SchoolManagement,
-} from "./pages/SchoolWorkspace";
-import {
   SCHOOL_NAVIGATION,
   schoolNavigationGroup,
   schoolRouteLabel,
 } from "./school-navigation";
-const PlatformHome = lazy(() =>
-  import("./pages/PlatformHome").then((m) => ({ default: m.PlatformHome })),
-);
-const PlatformOperations = lazy(() =>
-  import("./pages/PlatformOperations").then((m) => ({
-    default: m.PlatformOperations,
-  })),
-);
-const PlatformConfiguration = lazy(() =>
-  import("./pages/PlatformOperations").then((m) => ({
-    default: m.PlatformConfiguration,
-  })),
-);
-const PlatformTenants = lazy(() =>
-  import("./pages/PlatformIdentity").then((m) => ({
-    default: m.PlatformTenants,
-  })),
-);
-const PlatformAccounts = lazy(() =>
-  import("./pages/PlatformIdentity").then((m) => ({
-    default: m.PlatformAccounts,
-  })),
-);
-const PlatformAudit = lazy(() =>
-  import("./pages/PlatformIdentity").then((m) => ({
-    default: m.PlatformAudit,
-  })),
-);
-import { PersonalHome, OwnArchive, OwnMaterials } from "./pages/Personal";
-import {
-  MaterialInbox,
-  ReviewCenter,
-  DevelopmentWorkbench,
-} from "./pages/RoleManagement";
-import { Administration } from "./pages/Administration";
 import {
   DEMO_PERSONAS,
-  ROLE_INFO,
-  demoSession,
   normalizeDemoSession,
   sessionForAccount,
   roleLabel,
@@ -116,24 +70,6 @@ import {
   PLATFORM_NAV_SPEC,
   demoAccountAvailable,
 } from "./roles";
-import { Organization, Members } from "./pages/Members";
-import { MemberInfoPage } from "./pages/MemberInfo";
-import { Meetings, Activities } from "./pages/Activities";
-import {
-  Assistant,
-  Analytics,
-  Profile,
-  Knowledge,
-  Assessment,
-  Settings,
-} from "./pages/Workspace";
-const LiveAssessment = lazy(() => import("./pages/LiveAssessment").then(m => ({ default: m.LiveAssessment })));
-const LiveLearning = lazy(() => import("./pages/LiveLearningWorkspace").then(m => ({ default: m.LiveLearningWorkspace })));
-const LivePersonalWorkspace = lazy(() => import("./pages/LiveLearningWorkspace").then(m => ({ default: m.LivePersonalWorkspace })));
-const LiveSchoolBusiness = lazy(() => import("./pages/LiveSchoolBusiness").then(m => ({ default: m.LiveSchoolBusiness })));
-const LiveEducation = lazy(() => import("./pages/LiveEducation").then(m => ({ default: m.LiveEducation })));
-const LiveKnowledge = lazy(() => import("./pages/LiveKnowledge").then(m => ({ default: m.LiveKnowledge })));
-const LiveBusinessWorkspace = lazy(() => import("./pages/LiveBusinessWorkspace").then(m => ({ default: m.LiveBusinessWorkspace })));
 export const NAV = [
   {
     id: "operations",
@@ -236,6 +172,20 @@ export const NAV = [
     permission: "admin.review",
   },
   { id: "inbox", label: "材料接收", icon: Books, permission: "member.query" },
+  {
+    id: "notifications",
+    label: "站内提醒",
+    icon: Bell,
+    section: "工作办理",
+    roles: [
+      "school_admin",
+      "department_admin",
+      "branch_secretary",
+      "organizer",
+      "member",
+      "applicant",
+    ],
+  },
   {
     id: "organization",
     label: "组织建设",
@@ -434,6 +384,14 @@ function Login() {
   }
   return (
     <div className="login-screen">
+      <img
+        className="login-backdrop"
+        src={loginCampus}
+        alt=""
+        aria-hidden="true"
+        fetchPriority="high"
+        draggable="false"
+      />
       <div className="login-identity">
         <Brand large name={data.platform?.config?.general?.platform_name} />
         <div className="login-tagline">以高质量党建引领高等教育高质量发展</div>
@@ -567,6 +525,7 @@ function Shell() {
   const [search, setSearch] = useState("");
   const [showSearch, setShowSearch] = useState(false);
   const [notification, setNotification] = useState(false);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [rolePicker, setRolePicker] = useState(false);
   const [passwordDialog, setPasswordDialog] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -598,6 +557,24 @@ function Shell() {
     setMobileNav(false);
     if (schoolGroup) setExpandedGroup(schoolGroup.id);
   }, [route]);
+  useEffect(() => {
+    if (!IS_LIVE || !session?.user?.id) return;
+    let active = true;
+    const loadUnread = () => {
+      backend
+        .notificationUnread()
+        .then((value) => {
+          if (active) setUnreadNotifications(value?.unread || 0);
+        })
+        .catch(() => {});
+    };
+    loadUnread();
+    const timer = setInterval(loadUnread, 60000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [session?.user?.id]);
   async function logout() {
     try {
       if (IS_LIVE) await backend.logout();
@@ -741,10 +718,20 @@ function Shell() {
                   ...(prev || {}),
                   [session.user.id]: true,
                 }));
+                if (IS_LIVE)
+                  backend
+                    .notificationUnread()
+                    .then((value) => setUnreadNotifications(value?.unread || 0))
+                    .catch(() => {});
               }}
             >
               <Bell size={21} />
               {!notificationRead && openTasks.length > 0 && <i />}
+              {unreadNotifications > 0 && (
+                <b className="notification-count">
+                  {unreadNotifications > 99 ? "99+" : unreadNotifications}
+                </b>
+              )}
             </button>
             {notification && (
               <div className="notification-popover">
@@ -775,6 +762,18 @@ function Shell() {
                     </button>
                   ))}
                 {openTasks.length === 0 && <p>暂无待办提醒</p>}
+                <button
+                  onClick={() => {
+                    navigate("notifications");
+                    setNotification(false);
+                  }}
+                >
+                  <span>查看全部站内提醒</span>
+                  <small>
+                    收件箱与已读记录
+                    <CaretRight size={11} />
+                  </small>
+                </button>
               </div>
             )}
           </div>
@@ -977,7 +976,8 @@ function Shell() {
           className="page-content"
           key={`${session.user.id}:${route}:${JSON.stringify(routeParams)}`}
         >
-          <Suspense fallback={<Loading />}>
+          <PageErrorBoundary>
+            <Suspense fallback={<Loading />}>
             {route === "dashboard" && (
               <RoleOnboarding onOpenGuide={() => setGuideOpen(true)} />
             )}
@@ -1012,90 +1012,17 @@ function Shell() {
                   description="新开通学校的人员、材料、会议和统计独立管理；请按授权范围登记本校业务。"
                 />
               </section>
-            ) : route === "dashboard" ? (
-              session.user.role === "system_admin" ? (
-                <PlatformHome />
-              ) : isSelfService(session.user) ? (
-                IS_LIVE ? <LivePersonalWorkspace><PersonalHome /></LivePersonalWorkspace> : <PersonalHome />
-              ) : session.user.role === "school_admin" ? (
-                <SchoolDashboard />
-              ) : (
-                IS_LIVE ? <LivePersonalWorkspace><RoleHome /></LivePersonalWorkspace> : <RoleHome />
-              )
-            ) : session.user.role === "system_admin" && route === "tenants" ? (
-              <PlatformTenants />
-            ) : session.user.role === "system_admin" && route === "accounts" ? (
-              <PlatformAccounts />
-            ) : session.user.role === "system_admin" && route === "audit" ? (
-              <PlatformAudit />
-            ) : route === "operations" ? (
-              <PlatformOperations />
-            ) : route === "configuration" ? (
-              <PlatformConfiguration />
-            ) : route === "self-archive" ? (
-              <OwnArchive />
-            ) : route === "self-materials" ? (
-              <OwnMaterials />
-            ) : route === "inbox" ? (
-              <MaterialInbox />
-            ) : route === "reviews" ? (
-              school && !IS_LIVE ? (
-                <SchoolRecordsPage mode="reviews" />
-              ) : (
-                <ReviewCenter />
-              )
-            ) : route === "school-supervision" ? (
-              IS_LIVE ? <LiveSchoolBusiness mode="tasks" /> : <SchoolRecordsPage mode="supervision" />
-            ) : route === "school-development" ? (
-              IS_LIVE ? <LiveBusinessWorkspace><SchoolDevelopment /></LiveBusinessWorkspace> : <SchoolDevelopment />
-            ) : route === "school-life" ? (
-              IS_LIVE ? <LiveBusinessWorkspace kind="life"><Meetings /></LiveBusinessWorkspace> : <SchoolRecordsPage mode="life" />
-            ) : route === "school-learning" ? (
-              IS_LIVE ? <LiveLearning /> : <SchoolRecordsPage mode="learning" />
-            ) : route === "school-notices" ? (
-              IS_LIVE ? <LiveSchoolBusiness mode="notices" /> : <SchoolNotices />
-            ) : route === "school-accounts" ? (
-              <PlatformAccounts />
-            ) : ["school-permissions", "school-rules"].includes(route) ? (
-              IS_LIVE ? <LiveSchoolBusiness mode={route.slice(7)} /> : <SchoolManagement mode={route.slice(7)} />
-            ) : ["accounts", "tenants", "audit"].includes(route) ? (
-              <Administration section={route} />
-            ) : route === "development" ? (
-              IS_LIVE ? <LiveBusinessWorkspace><DevelopmentWorkbench /></LiveBusinessWorkspace> : <DevelopmentWorkbench />
-            ) : route === "assistant" ? (
-              <Assistant />
-            ) : route === "organization" ? (
-              <Organization />
-            ) : ["members", "archive"].includes(route) ? (
-              <Members mode={route} />
-            ) : route === "member-info" ? (
-              <MemberInfoPage />
-            ) : route === "meetings" ? (
-              IS_LIVE ? <LiveBusinessWorkspace kind="life"><Meetings /></LiveBusinessWorkspace> : <Meetings />
-            ) : route === "activities" ? (
-              IS_LIVE ? <LiveEducation eventOnly /> : <Activities />
-            ) : route === "learning" ? (
-              IS_LIVE && !school && hasPermission(session, "study.query") ? <LiveLearning /> : <LiveEducation />
-            ) : route === "analytics" ? (
-              school ? (
-                <SchoolStatistics />
-              ) : (
-                <Analytics />
-              )
-            ) : route === "profile" ? (
-              <AccountSettings onLogout={logout} />
-            ) : route === "knowledge" ? (
-              IS_LIVE ? <LiveKnowledge /> : <Knowledge />
-            ) : route === "assessment" ? (
-              IS_LIVE ? <LiveAssessment /> : school ? (
-                <SchoolRecordsPage mode="assessment" />
-              ) : (
-                <Assessment />
-              )
-            ) : route === "settings" ? (
-              <Settings />
-            ) : null}
+            ) : (
+              <RouteView
+                route={route}
+                session={session}
+                school={school}
+                isLive={IS_LIVE}
+                onLogout={logout}
+              />
+            )}
           </Suspense>
+          </PageErrorBoundary>
         </div>
         <footer className="app-footer">
           高校智慧党建平台 <span>·</span> 党建引领发展，智慧连接未来
@@ -1292,6 +1219,12 @@ function Application() {
       );
     return canAccess(session, item, IS_LIVE);
   }
+  // 扫码签到免登录：路由形如 signin/7F3K9Q 或 signin/7F3K9Q/board，
+  // 必须在登录守卫之前拦截，否则扫码会被弹到登录页。
+  const signinRoute = /^signin\/([0-9A-Za-z]{4,12})(\/board)?$/.exec(requestedRoute);
+  if (signinRoute) {
+    return <SigninScreen code={signinRoute[1]} board={Boolean(signinRoute[2])} />;
+  }
   return (
     <AppContext.Provider
       value={{
@@ -1308,6 +1241,7 @@ function Application() {
     </AppContext.Provider>
   );
 }
+
 export function App() {
   return (
     <StoreProvider>

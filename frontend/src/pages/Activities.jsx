@@ -9,7 +9,6 @@ import {
   Clock,
   FilePdf,
   Image,
-  PlayCircle,
   BookOpen,
   CheckCircle,
   ArrowRight,
@@ -19,6 +18,7 @@ import {
   CircleNotch,
   Trash,
   ShieldCheck,
+  QrCode,
 } from "@phosphor-icons/react";
 import { useStore } from "../store";
 import { useApp } from "../app-context";
@@ -33,10 +33,10 @@ import {
   activityInScope,
   scopedMeetings,
   scopedOrganizations,
-  ROLE_INFO,
   hasPermission,
 } from "../roles";
 import { roleApi } from "../role-api";
+import { MeetingSigninModal } from "../components/MeetingSigninModal";
 import { submitDemoMeeting } from "../role-actions";
 import { newAudit } from "../role-data";
 import {
@@ -289,6 +289,7 @@ export function Meetings() {
   const [templateOpen, setTemplateOpen] = useState(false);
   const [docTab, setDocTab] = useState("议题");
   const [statusFilter, setStatusFilter] = useState("全部");
+  const [signinRecord, setSigninRecord] = useState(null);
   const [orgs, setOrgs] = useState(() =>
     IS_LIVE ? [] : scopedOrganizations(session),
   );
@@ -725,7 +726,7 @@ export function Meetings() {
   function printRecord() {
     const sources = (current.sources || [])
       .map(
-        (source, index) =>
+        (source) =>
           `<li>${escapeHtml(source.title)}<br><small>${escapeHtml(
             source.issuer || "来源待补",
           )}${source.effective_date ? ` · ${escapeHtml(String(source.effective_date).slice(0, 10))}` : ""}${
@@ -1103,6 +1104,16 @@ ${sectionsHtml}
                           确认归档
                         </button>
                       )}
+                    {IS_LIVE && canOperateMeetings && (
+                      <button
+                        className="button secondary"
+                        title="生成活动签到二维码，投影到大屏供党员扫码"
+                        onClick={() => setSigninRecord(current)}
+                      >
+                        <QrCode size={15} />
+                        签到二维码
+                      </button>
+                    )}
                     <button
                       className="button secondary"
                       title={
@@ -1640,6 +1651,12 @@ ${sectionsHtml}
             </div>
           </form>
         </Modal>
+      )}
+      {signinRecord && (
+        <MeetingSigninModal
+          record={signinRecord}
+          onClose={() => setSigninRecord(null)}
+        />
       )}
       {archiving && (
         <Modal title="确认会议归档" onClose={() => !busy && setArchiving(null)}>

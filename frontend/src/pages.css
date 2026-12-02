@@ -2229,6 +2229,216 @@ button.meeting-image {
   font-weight: 600;
   color: #3f4b5f;
 }
+.tool-trace {
+  border-style: dashed;
+  background: #fbfcff;
+}
+.qa-actions {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+}
+.qa-action {
+  padding: 10px 12px;
+  border: 1px solid #e4e9f2;
+  border-radius: 5px;
+  background: #fff;
+}
+.qa-action.pending {
+  border-color: #e0b252;
+  background: #fffdf6;
+}
+.qa-action.executed {
+  border-color: #8cc39a;
+  background: #f7fcf8;
+}
+.qa-action.failed,
+.qa-action.expired {
+  border-color: #e3a3a3;
+  background: #fff8f8;
+}
+.qa-action-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: #3f4b5f;
+}
+.qa-action-head span {
+  font-weight: 600;
+  color: #8a6d2f;
+}
+.qa-action.executed .qa-action-head span {
+  color: #2f7a45;
+}
+.qa-action-fields {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  font-size: 10px;
+}
+.qa-action-row {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+.qa-action-row > span {
+  color: #657188;
+  padding-top: 4px;
+}
+.qa-action-row > div {
+  color: #1f2a3d;
+  padding-top: 4px;
+  word-break: break-word;
+}
+.qa-action-row input,
+.qa-action-row select,
+.qa-action-row textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 1px solid #d8deea;
+  border-radius: 4px;
+  background: #fff;
+  color: #1f2a3d;
+  font: inherit;
+  font-size: 11px;
+}
+.qa-action-row textarea {
+  min-height: 52px;
+  resize: vertical;
+}
+.qa-action-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.qa-action-error {
+  margin: 6px 0 0;
+  color: #b42318;
+  font-size: 10px;
+}
+.qa-action-note {
+  margin: 6px 0 0;
+  color: #657188;
+  font-size: 10px;
+}
+.notification-list {
+  display: grid;
+  gap: 8px;
+}
+.notification-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e4e9f2;
+  border-radius: 5px;
+  background: #fff;
+}
+.notification-item.unread {
+  border-left: 3px solid #d71920;
+  background: #fffdfd;
+}
+.notification-main {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+}
+.notification-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #1f2a3d;
+}
+.notification-main small {
+  color: #657188;
+  font-size: 10px;
+}
+.notification-item.read .notification-title {
+  color: #3f4b5f;
+}
+.notification-count {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #d71920;
+  color: #fff;
+  font-size: 9px;
+  line-height: 15px;
+  text-align: center;
+}
+.clarification-options {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+}
+.clarification-options > p {
+  margin: 0;
+  color: #3f4b5f;
+  font-size: 11px;
+}
+.clarification-options button {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid #e4e9f2;
+  border-radius: 5px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+.clarification-options button:hover {
+  border-color: #d71920;
+}
+.clarification-options strong {
+  color: #1f2a3d;
+  font-size: 11px;
+}
+.clarification-options small {
+  color: #657188;
+  font-size: 10px;
+}
+.assistant-domain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 8px;
+  color: #657188;
+  font-size: 10px;
+}
+.assistant-domain-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: 100%;
+}
+.assistant-domain-options button {
+  padding: 3px 8px;
+  border: 1px solid #e4e9f2;
+  border-radius: 999px;
+  background: #fff;
+  color: #3f4b5f;
+  font-size: 10px;
+  cursor: pointer;
+}
+.assistant-domain-options button.active {
+  border-color: #d71920;
+  color: #d71920;
+}
 .personal-sources small {
   font-size: 10px;
   color: #7a8598;
@@ -3205,13 +3415,26 @@ button.meeting-image {
 }
 .login-screen {
   min-height: 100dvh;
-  background: #ce202a url("/assets/login-campus.png") center 62% / cover
-    no-repeat;
+  background: #ce202a;
   display: flex;
   align-items: center;
   flex-direction: column;
   padding: 7vh 20px 30px;
   position: relative;
+}
+.login-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 62%;
+  pointer-events: none;
+}
+.login-screen > :not(.login-backdrop):not(dialog) {
+  position: relative;
+  z-index: 1;
 }
 .login-identity {
   text-align: center;
