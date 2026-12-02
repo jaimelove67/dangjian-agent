@@ -1,15 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  IdentificationCard,
   UploadSimple,
   FileText,
   DownloadSimple,
   Clock,
-  CheckCircle,
   ShieldCheck,
-  ArrowRight,
-  Sparkle,
-  Books,
   Eye,
   WarningCircle,
   ArrowsClockwise,
@@ -20,12 +15,13 @@ import { IS_LIVE, getSession } from "../api";
 import { formatBusinessTime } from "../business-time";
 import { roleApi } from "../role-api";
 import { useOwnWorkspace } from "../role-hooks";
-import { isSelfService, roleLabel } from "../roles";
+import { roleLabel } from "../roles";
 import { MATERIAL_CATEGORIES, newAudit } from "../role-data";
 import { saveDemoFile, getDemoFile } from "../demo-files";
 import { validateMaterialFile } from "../material-validation";
 import { STAGES } from "../data";
 import { OwnReviews } from "../components/OwnReviews";
+import { OwnProgressTimeline } from "../components/OwnProgressTimeline";
 import { HomeLearning } from "../components/HomeLearning";
 import { PublicationsPanel } from "../components/PublicationsPanel";
 import { HomeBanner, HomeAssistant, OwnHomeTasks, OwnHomeArchive } from "../components/HomeWorkspace";
@@ -164,29 +160,53 @@ export function OwnArchive() {
             <dd>{own.profile.relation || "在册"}</dd>
           </dl>
           <MemberInfoSelfSection profile={own.profile} />
-          <PanelTitle title="发展阶段" />
-          {own.profile.stage === "取消预备党员资格" ? (
-            <div className="inline-note development-terminal-note">
-              该档案已办理取消预备党员资格，发展阶段终止；已有记录继续保留。
-            </div>
+          {own.progress ? (
+            <OwnProgressTimeline progress={own.progress} />
           ) : (
-            <div className="stage-stepper">
-              {STAGES.map((s, i) => (
-                <div key={s}>
-                  <span
-                    className={
-                      i <= STAGES.indexOf(own.profile.stage)
-                        ? "stage-complete"
-                        : ""
-                    }
-                  >
-                    {i + 1}
-                  </span>
-                  <p>{s}</p>
+            <>
+              <PanelTitle title="发展阶段" />
+              {own.profile.stage === "取消预备党员资格" ? (
+                <div className="inline-note development-terminal-note">
+                  该档案已办理取消预备党员资格，发展阶段终止；已有记录继续保留。
                 </div>
-              ))}
-            </div>
+              ) : (
+                <div className="stage-stepper">
+                  {STAGES.map((s, i) => (
+                    <div key={s}>
+                      <span
+                        className={
+                          i <= STAGES.indexOf(own.profile.stage)
+                            ? "stage-complete"
+                            : ""
+                        }
+                      >
+                        {i + 1}
+                      </span>
+                      <p>{s}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
           )}
+          <PanelTitle title="入党介绍人" />
+          {own.introducers?.length ? (
+            <ul className="own-introducers">
+              {own.introducers.map((item) => (
+                <li key={`${item.title}-${item.name}`}>
+                  <span className="own-introducer-role">{item.title}</span>
+                  <strong>{item.name}</strong>
+                  <span className="muted">{item.org_name || "组织待补充"}</span>
+                  <span className="muted">确定日期：{item.confirmed_on || "未登记"}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="inline-note">{own.introducerNotice || "支部尚未登记入党介绍人。"}</div>
+          )}
+          <div className="inline-note">
+            入党介绍人、政治审查、函调等材料由支部登记和保管，本人只查看上述信息；材料审核意见只对支部书记及以上开放。
+          </div>
           <div className="inline-note">
             仅当前阶段与登记日期来自档案，不以进度条推断历史审批或培养事实。如需更正，请联系所属组织。
           </div>

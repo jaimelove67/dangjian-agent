@@ -194,6 +194,10 @@ _DEVELOPMENT_PATH: tuple[MemberStage, ...] = (
     MemberStage.MEMBER,
 )
 
+#: 对外公开的发展阶段链。本人进度、卷内目录、转入清单都从这里取顺序，
+#: 不在各个展示层各写一份"五个阶段"，否则加减阶段时必然漂移。
+DEVELOPMENT_PATH: tuple[MemberStage, ...] = _DEVELOPMENT_PATH
+
 # YAML 材料键 → (source, target)
 _MATERIAL_KEYS: dict[str, tuple[MemberStage, MemberStage]] = {
     "applicant_to_activist": (MemberStage.APPLICANT, MemberStage.ACTIVIST),

@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEMO_PERSONAS,
-  ROLE_INFO,
   demoSession,
   canAccess,
   hasPermission,
@@ -217,7 +216,7 @@ test("existing user-created activities receive one notification on migration", (
   );
 });
 test("meeting submit requires in-scope editable revision and nonempty saved minutes", () => {
-  const s = demoSession("organizer"),
+  const s = demoSession("secretary"),
     draft = {
       ...roleSeed().roleMeeting,
       status: "待召开",
@@ -238,6 +237,21 @@ test("meeting submit requires in-scope editable revision and nonempty saved minu
     /范围/,
   );
 });
+test("branch committee member records drafts but never submits or reviews meetings", () => {
+  const draft = {
+    ...roleSeed().roleMeeting,
+    status: "待召开",
+    revision: 1,
+    submitted_by: null,
+  };
+  assert.throws(
+    () => submitDemoMeeting(demoSession("organizer"), draft, 1, "提交"),
+    /支部书记/,
+  );
+  assert.equal(hasPermission(demoSession("organizer"), "meeting.review"), false);
+  assert.equal(hasPermission(demoSession("organizer"), "meeting.archive"), false);
+  assert.equal(hasPermission(demoSession("secretary"), "meeting.review"), true);
+});
 test("independent reviewer approves or returns a current pending version, never own submission", () => {
   const m = roleSeed().roleMeeting,
     s = demoSession("secretary");
@@ -246,6 +260,17 @@ test("independent reviewer approves or returns a current pending version, never 
       reviewDemoMeeting(
         demoSession("organizer"),
         m,
+        m.revision,
+        "approved",
+        "已核对",
+      ),
+    /审核范围/,
+  );
+  assert.throws(
+    () =>
+      reviewDemoMeeting(
+        s,
+        { ...m, submitted_by: s.user.id, submitted_name: s.user.name },
         m.revision,
         "approved",
         "已核对",

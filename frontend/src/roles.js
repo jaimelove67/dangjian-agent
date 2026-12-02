@@ -68,11 +68,15 @@ export const ROLE_INFO = {
     permissions: [...branchPermissions, "assessment.review", "member.material_review"],
   },
   organizer: {
-    label: "组织员",
+    // 支部级岗位：负责材料接收、培养记录与党务办理；院系组织员用「院系管理员」建档。
+    // 与后端 app/core/security.py 的 ORGANIZER 画像一致：支部权限去掉会议审核与会议归档，
+    // 保留登记、草稿、材料接收，但不得代替支部书记提交/审核/归档会议。
+    label: "支部组织委员",
     scope: "branch",
     subtitle: "做好材料接收、培养记录和党务办理",
     permissions: branchPermissions.filter(
-      (permission) => permission !== "meeting.archive",
+      (permission) =>
+        permission !== "meeting.archive" && permission !== "meeting.review",
     ),
   },
   member: {
@@ -92,6 +96,7 @@ export const SELF_ROUTES = new Set([
   "dashboard",
   "learning",
   "activities",
+  "notifications",
   "self-archive",
   "self-materials",
   "assistant",
@@ -113,14 +118,41 @@ export const PLATFORM_ROUTES = new Set([
 export function isSelfService(user) {
   return ["member", "applicant"].includes(user?.role);
 }
+// 账号角色只表达权限；入党积极分子、发展对象、预备党员由档案阶段区分。
+// 不能因为角色是 member 就把积极分子显示成「党员」，也不能把预备党员说成正式党员。
+const MEMBER_STAGE_LABELS = {
+  applicant: "入党申请人",
+  activist: "入党积极分子",
+  candidate: "发展对象",
+  probationary: "预备党员",
+};
 export function roleLabel(user) {
-  if (user?.role === "member")
+  if (user?.role === "member" || user?.role === "applicant") {
+    const stage = MEMBER_STAGE_LABELS[user?.member_stage];
+    if (stage) return stage;
+    if (user?.role === "applicant") return "入党申请人";
     return user.person_type === "teacher"
       ? "教师党员"
       : user.person_type === "student"
         ? "学生党员"
         : "普通党员";
+  }
   return ROLE_INFO[user?.role]?.label || "未识别角色";
+}
+export function stageLabel(stage) {
+  return MEMBER_STAGE_LABELS[stage] || "";
+}
+/** 账号的显示称谓：本人账号看档案阶段，管理账号看角色，避免把积极分子说成党员。 */
+export function accountRoleLabel(account) {
+  if (["member", "applicant"].includes(account?.role)) {
+    return (
+      stageLabel(account?.member_profile_stage) ||
+      ROLE_INFO[account?.role]?.label ||
+      account?.role ||
+      ""
+    );
+  }
+  return ROLE_INFO[account?.role]?.label || account?.role || "";
 }
 export function hasPermission(session, permission) {
   return (
@@ -313,7 +345,6 @@ export function activityInScope(user, activity) {
 }
 export function scopedOrganizations(session) {
   const u = session?.user;
-  const scope = ROLE_INFO[u?.role]?.scope;
   return organizations.filter((o) =>
     memberInScope(u, {
       orgId: o.id,

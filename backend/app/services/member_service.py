@@ -176,7 +176,7 @@ PROCEDURE_ROLE_GROUPS: dict[str, frozenset[UserRole]] = {
     "upper": frozenset({UserRole.SCHOOL_ADMIN, UserRole.DEPARTMENT_ADMIN}),
 }
 PROCEDURE_ROLE_LABELS: dict[str, str] = {
-    "branch": "支部书记或支部组织员",
+    "branch": "支部书记或支部组织委员",
     "upper": "学校管理员或院系管理员",
 }
 PROCEDURE_GROUP: dict[str, str] = {
@@ -279,6 +279,20 @@ class MemberDevelopment:
         self.orgs = await visible_org_units(self.db, self.user)
         self.org_ids = [str(org.id) for org in self.orgs]
         return self
+
+    @classmethod
+    def for_profile_reader(
+        cls, db: AsyncSession, user: User, profile: MemberProfile
+    ) -> "MemberDevelopment":
+        """本人只读视图专用：把读取范围收窄到档案所属支部。
+
+        党员/申请人的 ``business_scope`` 是 ``self``，按角色算出来的组织范围为空，
+        直接复用会连自己的档案都读不到。这里只放宽**读取**范围到"本人档案所在支部"，
+        权限判定仍在 API 层（``member.self_query``），且不会返回他人档案。
+        """
+        instance = cls(db, user)
+        instance.org_ids = [str(profile.org_unit_id)] if profile.org_unit_id else []
+        return instance
 
     def _scope(self, model: Any) -> list[Any]:
         return [

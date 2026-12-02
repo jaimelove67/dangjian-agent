@@ -30,7 +30,12 @@ from app.core.security import Permission
 from app.db.session import get_db
 from app.deps import require_permissions
 from app.models.meeting import ContentRevision
-from app.models.member import MemberMaterial, MemberMaterialReceipt, MemberProfile
+from app.models.member import (
+    MemberMaterial,
+    MemberMaterialReceipt,
+    MemberProcedure,
+    MemberProfile,
+)
 from app.models.org import OrgUnit
 from app.models.user import User, UserRole
 from app.schemas.common import APIResponse
@@ -47,9 +52,12 @@ from app.schemas.member_self import (
     MaterialSubmission,
     PersonalArchive,
     PersonalMaterial,
+    SelfDevelopmentProgress,
+    SelfIntroducer,
 )
 from app.services.file_store import read_member_archive
 from app.services.material_preview import preview_upload
+from app.services.member_progress_service import build_self_progress
 from app.services.member_review_service import own_reviews as own_review_records
 from app.services.org_scope import accessible_org_units
 from app.utils.snapshot import record_snapshot as row_data
@@ -243,17 +251,97 @@ async def _material_history(db: AsyncSession, material: MemberMaterial) -> Mater
     )
 
 
+async def _own_introducers(
+    db: AsyncSession, profile: MemberProfile | None, tenant_id: str
+) -> list[SelfIntroducer]:
+    """本人可见的入党介绍人：只取姓名、组织与确定日期，不返回意见和依据。
+
+    介绍人由支部在发展对象阶段登记，本人不能编辑；同一介绍人重复登记时取最新一条。
+    """
+    if profile is None:
+        return []
+    rows = (
+        (
+            await db.execute(
+                select(MemberProcedure)
+                .where(
+                    MemberProcedure.tenant_id == tenant_id,
+                    MemberProcedure.profile_id == profile.id,
+                    MemberProcedure.kind == "introducer",
+                )
+                .order_by(
+                    MemberProcedure.occurred_on.desc(), MemberProcedure.created_at.desc()
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    items: list[SelfIntroducer] = []
+    seen: set[str] = set()
+    for row in rows:
+        details = row.details or {}
+        linked = str(details.get("linked_profile_id") or "").strip()
+        name = str(details.get("linked_name") or details.get("external_name") or "").strip()
+        if not name:
+            continue
+        key = linked or f"{name}|{details.get('external_org') or ''}"
+        if key in seen:
+            continue
+        seen.add(key)
+        items.append(
+            SelfIntroducer(
+                title=row.title or "入党介绍人",
+                name=name,
+                org_name=str(details.get("linked_org") or details.get("external_org") or ""),
+                confirmed_on=row.occurred_on.isoformat() if row.occurred_on else "",
+            )
+        )
+        if len(items) >= 2:
+            break
+    return items
+
+
 @router.get("/member/self/archive", response_model=APIResponse[PersonalArchive], summary="本人档案")
 async def own_archive(
     request: Request, user: User = Depends(_self_query), db: AsyncSession = Depends(get_db)
 ) -> APIResponse[PersonalArchive]:
     """根据登录账号查询唯一关联档案，不接受目标人员编号。"""
     profile = await _own_profile(db, user)
+    introducers = await _own_introducers(db, profile, str(user.tenant_id))
     return APIResponse(
         data=PersonalArchive(
             profile=MemberRosterItem.from_profile(profile) if profile else None,
             max_upload_size=settings.MAX_UPLOAD_SIZE,
+            introducers=introducers,
+            introducer_notice=(
+                "入党介绍人由支部登记，本人只读；接收预备党员前须登记 2 名。"
+                if introducers
+                else "支部尚未登记入党介绍人；接收预备党员前须登记 2 名，由支部办理。"
+            ),
         ),
+        trace_id=_trace(request),
+    )
+
+
+@router.get(
+    "/member/self/progress",
+    response_model=APIResponse[SelfDevelopmentProgress | None],
+    summary="本人发展进度",
+)
+async def own_progress(
+    request: Request, user: User = Depends(_self_query), db: AsyncSession = Depends(get_db)
+) -> APIResponse[SelfDevelopmentProgress | None]:
+    """本人发展时间线、材料清单与下一阶段门槛；只读，不接受目标人员编号。
+
+    阶段顺序、时限与材料清单全部复用组织端规则，这里只换成本人视角展示；
+    材料只给名称、归属与归档状态，正文与审核意见不下发。
+    """
+    profile = await _own_profile(db, user)
+    if profile is None:
+        return APIResponse(data=None, trace_id=_trace(request))
+    return APIResponse(
+        data=await build_self_progress(db, user, profile),
         trace_id=_trace(request),
     )
 

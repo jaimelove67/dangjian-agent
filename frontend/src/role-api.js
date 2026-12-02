@@ -15,6 +15,8 @@ export const roleApi = {
     return request(`/member-full/profiles/${id(profile)}/materials/scan`, { method: "POST", body });
   },
   archive: () => request("/member/self/archive"),
+  // 本人发展进度：只读的时间线、材料清单与下一阶段门槛，口径与组织端一致。
+  ownProgress: () => request("/member/self/progress"),
   selfInfo: () => request("/member/info-collection/self"),
   saveSelfInfo: (body) =>
     request("/member/info-collection/self", json("PUT", body)),

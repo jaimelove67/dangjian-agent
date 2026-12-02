@@ -79,6 +79,9 @@ export function useOwnWorkspace() {
   const [profile, setProfile] = useState(null);
   const [materials, setMaterials] = useState([]);
   const [maxSize, setMaxSize] = useState(20 * 1024 * 1024);
+  const [introducers, setIntroducers] = useState([]);
+  const [introducerNotice, setIntroducerNotice] = useState("");
+  const [progress, setProgress] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
@@ -89,11 +92,19 @@ export function useOwnWorkspace() {
     let active = true;
     setLoading(true);
     setError(null);
-    Promise.all([roleApi.archive(), roleApi.ownMaterials(page)])
-      .then(([archive, records]) => {
+    Promise.all([
+      roleApi.archive(),
+      roleApi.ownMaterials(page),
+      // 旧后端可能还没有这个接口：进度区块单独降级，不影响档案与材料列表。
+      roleApi.ownProgress().catch(() => null),
+    ])
+      .then(([archive, records, ownProgress]) => {
         if (!active) return;
         setProfile(archive.profile ? normalizeMember(archive.profile) : null);
         setMaxSize(archive.max_upload_size || 20 * 1024 * 1024);
+        setIntroducers(archive.introducers || []);
+        setIntroducerNotice(archive.introducer_notice || "");
+        setProgress(ownProgress || null);
         setMaterials(records.items || []);
         setTotal(records.total || 0);
       })
@@ -119,6 +130,9 @@ export function useOwnWorkspace() {
   return {
     profile: own,
     materials: items,
+    introducers: IS_LIVE ? introducers : [],
+    introducerNotice: IS_LIVE ? introducerNotice : "",
+    progress: IS_LIVE ? progress : null,
     total: IS_LIVE ? total : items.length,
     maxSize: IS_LIVE
       ? maxSize

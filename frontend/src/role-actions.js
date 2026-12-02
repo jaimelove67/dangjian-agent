@@ -7,6 +7,12 @@ export function submitDemoMeeting(session, current, expectedRevision, reason) {
     !recordInScope(session.user, current)
   )
     throw new Error("该记录不在当前账号的办理范围内。");
+  // 与后端一致：会议提交只认支部书记（app/api/v1/meeting.py 的 _secretary），
+  // 支部组织委员可以创建、维护草稿和登记材料，但不能代替书记提交送审。
+  if (session.user.role !== "branch_secretary")
+    throw new Error(
+      "会议提交须由支部书记办理；支部组织委员可维护草稿并协助登记。",
+    );
   if (
     current.revision !== expectedRevision ||
     !["待召开", "已退回"].includes(current.status)

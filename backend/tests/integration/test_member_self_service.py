@@ -19,7 +19,13 @@ from app.db.session import get_db
 from app.deps import get_current_user
 from app.models.audit import AuditLog
 from app.models.meeting import ContentRevision
-from app.models.member import MemberMaterial, MemberMaterialReceipt, MemberProfile
+from app.models.member import (
+    MemberMaterial,
+    MemberMaterialReceipt,
+    MemberProcedure,
+    MemberProfile,
+    MemberStageHistory,
+)
 from app.models.org import OrgUnit
 from app.models.qa_session import QASession
 from app.models.user import User, UserRole
@@ -76,6 +82,8 @@ def workspace():
             User.__table__,
             OrgUnit.__table__,
             MemberProfile.__table__,
+            MemberStageHistory.__table__,
+            MemberProcedure.__table__,
             MemberMaterial.__table__,
             MemberMaterialReceipt.__table__,
             ContentRevision.__table__,
@@ -166,6 +174,7 @@ def test_member_permissions_and_qa_history_remain_available(workspace):
     codes = workspace.client.get("/api/v1/auth/codes").json()["data"]
     assert set(codes) == {
         "qa.ask",
+        "notification.read",
         "knowledge.query",
         "education.query",
         "member.self_query",
@@ -245,6 +254,7 @@ def test_applicant_has_the_same_self_service_boundary_as_member(workspace):
     codes = set(workspace.client.get("/api/v1/auth/codes").json()["data"])
     assert codes == {
         "qa.ask",
+        "notification.read",
         "knowledge.query",
         "education.query",
         "member.self_query",
@@ -265,6 +275,44 @@ def test_self_archive_uses_account_not_same_name_or_supplied_id(workspace):
     assert data["profile"]["id"] == "self-profile"
     assert data["profile"]["stage"] == "member"
     assert data["max_upload_size"] == settings.MAX_UPLOAD_SIZE
+
+
+def test_own_archive_exposes_introducers_but_not_review_opinions(workspace):
+    """介绍人由支部登记，本人只读姓名与日期；审核意见、依据不出现在本人档案里。"""
+    workspace.session.add(
+        MemberProcedure(
+            id="intro-1",
+            tenant_id="tenant-a",
+            profile_id="self-profile",
+            org_unit_id="branch-a",
+            org_name="branch-a",
+            member_name="同名合成党员",
+            stage="candidate",
+            kind="introducer",
+            occurred_on=date(2026, 3, 1),
+            status="confirmed",
+            title="第一入党介绍人",
+            summary="内部审核意见不应下发给本人",
+            created_by="secretary",
+            details={
+                "linked_profile_id": "other-profile",
+                "linked_name": "张老师",
+                "linked_org": "教工党支部",
+            },
+        )
+    )
+    workspace.session.commit()
+    data = workspace.client.get("/api/v1/member/self/archive").json()["data"]
+    assert data["introducers"] == [
+        {
+            "title": "第一入党介绍人",
+            "name": "张老师",
+            "org_name": "教工党支部",
+            "confirmed_on": "2026-03-01",
+        }
+    ]
+    assert data["introducer_notice"]
+    assert "内部审核意见" not in str(data)
 
 
 def test_unlinked_account_never_matches_a_same_name_profile(workspace):
@@ -636,3 +684,109 @@ def test_binding_cannot_overwrite_or_duplicate_existing_account(workspace):
         ).status_code
         == 403
     )
+
+
+def add_development_material(workspace, **fields):
+    """加一条组织登记的发展材料；默认已核验通过，用于进度与缺口核算。"""
+    defaults = {
+        "profile_id": "self-profile",
+        "user_id": None,
+        "org_unit_id": "branch-a",
+        "tenant_id": "tenant-a",
+        "stage": "activist",
+        "material_type": "入党申请书",
+        "review_status": "approved",
+        "title": "入党申请书",
+        "file_name": "synthetic.pdf",
+        "file_size": 1,
+        "file_path": "",
+    }
+    defaults.update(fields)
+    record = MemberMaterial(**defaults)
+    workspace.session.add(record)
+    return record
+
+
+def test_self_progress_reports_stage_timeline_and_next_gate(workspace):
+    """本人进度按真实阶段历史展示节点日期，并按流转规则算出材料缺口与时限。"""
+    profile = workspace.session.get(MemberProfile, "self-profile")
+    profile.current_stage = "activist"
+    profile.stage_joined_on = date(2025, 1, 1)
+    workspace.session.add(
+        MemberStageHistory(
+            tenant_id="tenant-a",
+            profile_id="self-profile",
+            org_unit_id="branch-a",
+            from_stage="applicant",
+            to_stage="activist",
+            decision_date=date(2025, 1, 1),
+            basis="支委会研究确定",
+            opinion="",
+            decided_by="secretary",
+        )
+    )
+    add_development_material(workspace, material_type="入党申请书", document_date=date(2024, 6, 1))
+    add_development_material(workspace, material_type="思想汇报", document_date=date(2025, 3, 1))
+    workspace.session.commit()
+
+    response = workspace.client.get("/api/v1/member/self/progress")
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["profile_id"] == "self-profile"
+    assert data["current_stage"] == "activist"
+    assert data["days_in_stage"] >= 0
+    assert [node["status"] for node in data["stages"]] == [
+        "done",
+        "current",
+        "pending",
+        "pending",
+        "pending",
+    ]
+    assert data["stages"][1]["entered_on"] == "2025-01-01"
+    next_stage = data["next_stage"]
+    assert next_stage["target_stage"] == "candidate"
+    assert "365" in next_stage["min_period_label"]
+    assert "思想汇报" not in next_stage["missing_materials"]
+    assert "培养考察记录" in next_stage["missing_materials"]
+    assert data["archived_count"] >= 1
+    assert {item["provider"] for item in data["materials"]} == {"self", "organization"}
+    assert any(
+        item["name"] == "入党申请书" and item["visibility"] == "self"
+        for item in data["materials"]
+    )
+
+
+def test_self_progress_never_exposes_material_content_or_review_notes(workspace):
+    """本人只看进度：接口不返回材料正文、审核意见和审核人。"""
+    import json
+
+    add_development_material(workspace, note="内部审核意见：材料齐全", document_date=date(2024, 6, 1))
+    workspace.session.commit()
+    payload = json.dumps(
+        workspace.client.get("/api/v1/member/self/progress").json(), ensure_ascii=False
+    )
+    for forbidden in ("content", "file_path", "review_note", "extracted_text", "内部审核意见"):
+        assert forbidden not in payload
+
+
+def test_self_progress_is_empty_without_a_linked_profile(workspace):
+    workspace.user = actor("unlinked")
+    response = workspace.client.get("/api/v1/member/self/progress")
+    assert response.status_code == 200
+    assert response.json()["data"] is None
+
+
+def test_applicant_progress_uses_application_date_as_six_month_anchor(workspace):
+    """“申请满 6 个月”以入党申请书落款日期为锚点，不用建档日期或收到日期。"""
+    profile = workspace.session.get(MemberProfile, "self-profile")
+    profile.current_stage = "applicant"
+    profile.stage_joined_on = date(2026, 5, 1)
+    add_development_material(
+        workspace, stage="applicant", document_date=date(2026, 8, 1)
+    )
+    workspace.session.commit()
+
+    next_stage = workspace.client.get("/api/v1/member/self/progress").json()["data"]["next_stage"]
+    assert next_stage["target_stage"] == "activist"
+    assert next_stage["earliest_on"] == "2027-02-01"
+    assert next_stage["days_remaining"] and next_stage["days_remaining"] > 0
