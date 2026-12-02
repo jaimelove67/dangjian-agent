@@ -1,12 +1,13 @@
 """RAG 服务单元测试"""
 
+from datetime import date
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from app.chains.qa_chain import NO_EVIDENCE_ANSWER
 from app.core.config import settings
-from app.rag.rag_service import RAGService
+from app.rag.rag_service import RAGService, referenced_doc_terms
 from app.rag.retrieval.base import RetrievalResult
 
 
@@ -60,6 +61,76 @@ class TestRAGService:
         assert citation_failed[0] == "citation_failed"
         assert "引用核验" in citation_failed[1]
 
+    def test_no_answer_meta_distinguishes_file_states(self, mock_db):
+        """文件不存在、不可用、存在但无答案不能混成同一条提示。"""
+        from app.schemas.qa import QAResponse
+
+        service = RAGService(mock_db)
+        missing = service._no_answer_meta(QAResponse(answer="参考"), 0, file_state="missing")
+        unavailable = service._no_answer_meta(
+            QAResponse(answer="参考"), 0, file_state="unavailable"
+        )
+        no_answer = service._no_answer_meta(QAResponse(answer="参考"), 0, file_state="available")
+
+        assert missing[0] == "file_not_found"
+        assert "未在你当前可见范围内找到" in missing[1]
+        assert unavailable[0] == "file_unavailable"
+        assert "未发布、尚未生效或已失效" in unavailable[1]
+        assert no_answer[0] == "file_no_answer"
+        assert "没有检索到可引用" in no_answer[1]
+        missing_with_warning = service._no_answer_meta(
+            QAResponse(answer="拒答", warnings=["生成内容未通过引用核验，已拒答"]),
+            10,
+            file_state="missing",
+        )
+        assert missing_with_warning[0] == "file_not_found"
+
+    def test_referenced_doc_terms_only_accepts_titles_and_files(self):
+        assert referenced_doc_terms("《中国共产党章程》怎么规定？") == ["中国共产党章程"]
+        assert referenced_doc_terms("请查学校制度.pdf 的条款") == ["请查学校制度.pdf"]
+        assert referenced_doc_terms("“怎么办理”这句话") == []
+
+    @pytest.mark.asyncio
+    async def test_diagnose_referenced_file_checks_visibility_and_validity(
+        self, mock_db, monkeypatch
+    ):
+        from app.rag import rag_service as module
+
+        result = MagicMock()
+        result.all.return_value = []
+        monkeypatch.setattr(module, "execute_knowledge_query", AsyncMock(return_value=result))
+        service = RAGService(mock_db)
+
+        assert (
+            await service._diagnose_referenced_file(
+                "《测试制度》怎么规定", {"tenant_id": "tenant-1"}
+            )
+            == "missing"
+        )
+
+        row = MagicMock(
+            review_status="published",
+            status="effective",
+            validity="effective",
+            effective_date=date(2020, 1, 1),
+            expiration_date=None,
+        )
+        result.all.return_value = [row]
+        assert (
+            await service._diagnose_referenced_file(
+                "《测试制度》怎么规定", {"tenant_id": "tenant-1"}
+            )
+            == "available"
+        )
+
+        row.status = "expired"
+        assert (
+            await service._diagnose_referenced_file(
+                "《测试制度》怎么规定", {"tenant_id": "tenant-1"}
+            )
+            == "unavailable"
+        )
+
     def test_role_context_is_in_both_generation_prompts(self, mock_db):
         """角色范围进入制度回答和办理参考，且不改变引用编号规则。"""
         service = RAGService(
@@ -106,9 +177,7 @@ class TestRAGService:
         """只依据本人材料作答时，原因不能写成“文件不存在”。"""
         mock_model_service.generate.return_value = MagicMock(content="你已提交思想汇报。")
         with patch("app.rag.rag_service.get_model_service", return_value=mock_model_service):
-            service = RAGService(
-                mock_db, material="本人材料：思想汇报", material_only=True
-            )
+            service = RAGService(mock_db, material="本人材料：思想汇报", material_only=True)
             service.retriever = mock_retriever
             response = await service.ask("我的材料提交了吗")
 

@@ -40,6 +40,10 @@ class KnowledgeDoc(Base):
     # 可见范围：public/school/department/branch
     visibility: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
 
+    # 业务领域：policy/organization/meeting/learning/notification/platform；
+    # 制度类文档默认 policy，领域检索时 policy 作为通用依据一并保留。
+    domain: Mapped[str] = mapped_column(String(20), nullable=False, default="policy", index=True)
+
     # 保密级别：public/internal/sensitive/classified
     security_level: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
 

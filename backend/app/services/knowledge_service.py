@@ -24,6 +24,7 @@ from app.core.constants import (
     DocumentVisibility,
     is_review_due,
 )
+from app.core.domains import Domain
 from app.core.tenant import get_tenant_id
 from app.llm.base import DataLevel
 from app.models.knowledge import EmbeddingChunk, KnowledgeDoc
@@ -231,6 +232,9 @@ async def create_document(
     # 3. 落库文档
     level = str(metadata["level"])
     visibility = str(metadata["visibility"])
+    domain = str(metadata.get("domain") or Domain.POLICY.value)
+    if domain not in {item.value for item in Domain}:
+        domain = Domain.POLICY.value
     authority = str(metadata.get("authority") or default_authority(level))
     validity = str(metadata.get("validity") or DocumentValidity.EFFECTIVE.value)
     status, validity = sync_validity_status(
@@ -253,6 +257,7 @@ async def create_document(
         doc_number=metadata.get("doc_number"),
         level=level,
         visibility=visibility,
+        domain=domain,
         security_level=str(metadata["security_level"]),
         effective_date=to_date(metadata["effective_date"]),
         expiration_date=to_date(metadata.get("expiration_date")),

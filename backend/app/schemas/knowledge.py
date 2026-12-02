@@ -47,6 +47,7 @@ class DocumentResponse(BaseModel):
     doc_number: Optional[str] = None
     level: str
     visibility: str
+    domain: str = "policy"
     security_level: str
     status: str
     authority: str = Field("reference", description="权威来源类别")
@@ -105,6 +106,7 @@ class DocumentResponse(BaseModel):
             doc_number=document.doc_number,
             level=document.level,
             visibility=document.visibility,
+            domain=getattr(document, "domain", "policy") or "policy",
             security_level=document.security_level,
             status=document.status,
             authority=document.authority or "reference",

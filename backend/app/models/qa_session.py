@@ -34,6 +34,10 @@ class QASession(Base):
     #: 本次回答使用的角色与权限范围快照（角色、业务范围、知识库范围）；
     # 只存标签，不存账号姓名、组织名称或个人材料正文。
     access_context: Mapped[Any | None] = mapped_column(JSON, nullable=True)
+    #: 本次回答生成的待确认操作编号；历史回看时按编号读取当前状态。
+    agent_action_ids: Mapped[Any | None] = mapped_column(JSON, nullable=True)
+    #: 本次回答使用的领域助手，用于历史回看；空表示未启用或平台管理员。
+    assistant_domain: Mapped[str | None] = mapped_column(String(20), nullable=True)
     # 版本指纹（SEC-11 / T-SEC-11）：这条答案由哪个提示词版本、哪个工作流契约版本产出。
     # 允许为空：本功能上线前的历史记录没有留痕，界面显示"未留痕"而不是假装知道。
     versions: Mapped[Any | None] = mapped_column(JSON, nullable=True)

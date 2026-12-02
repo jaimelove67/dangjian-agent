@@ -21,27 +21,34 @@ from fastapi import (
     status,
 )
 from pydantic import BaseModel, Field, ValidationError, model_validator
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agent import AgentContext, run_agent
+from app.agent.actions import cancel_action, changed_fields, confirm_action, pending_info
 from app.api.audit import audit_operation
 from app.chains.session import SessionStore
 from app.chains.workflow_interfaces import sensitive_check
 from app.core.cache import CacheService, redis_manager
 from app.core.config import settings, tenant_config
 from app.core.constants import XLSX_MEDIA_TYPE
+from app.core.domains import DOMAIN_LABELS, Domain
+from app.core.metrics import observe_agent_clarification, observe_agent_tool
 from app.core.security import Permission
 from app.core.timeutil import as_utc_naive
 from app.core.versions import version_fingerprint
 from app.db.session import get_db
 from app.deps import get_current_tenant, require_permissions
 from app.llm.base import DataLevel
+from app.models.qa_agent_action import QaAgentAction
 from app.models.qa_session import QASession
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.rag.privacy import LEVELS as DATA_LEVEL_ORDER
 from app.rag.rag_service import RAGService
 from app.rag.retrieval.access import knowledge_filters
 from app.schemas.common import APIResponse, ErrorCode
+from app.schemas.qa import DEFAULT_DISCLAIMER
 from app.schemas.wf import SensitiveCheckRequest
 from app.services.identity_service import IdentityService
 from app.services.qa_attachment_service import (
@@ -117,6 +124,18 @@ class QuestionRequest(BaseModel):
             "个人资料只作本人情况参考，不作为制度依据"
         ),
     )
+    agent: bool = Field(
+        False,
+        description=(
+            "是否允许智能体在回答前读取系统实时数据（只读工具，按当前账号权限与组织范围过滤）"
+        ),
+    )
+    agent_domain: Optional[
+        Literal["policy", "organization", "meeting", "learning", "notification", "platform"]
+    ] = Field(
+        None,
+        description="用户选择的业务领域；用于低置信度追问后的定向办理",
+    )
 
     @model_validator(mode="after")
     def _require_question_or_attachment(self) -> "QuestionRequest":
@@ -187,6 +206,59 @@ class AccessContextSchema(BaseModel):
 AnswerKind = Literal["grounded", "grounded_personal", "personal", "advisory", "refused"]
 
 
+class ToolTraceSchema(BaseModel):
+    """本次回答调用的系统数据工具（只回名称与结果摘要）"""
+
+    name: str
+    title: str
+    status: Literal["executed", "rejected", "failed", "pending"]
+    summary: str = ""
+    duration_ms: int = 0
+    record_count: int = 0
+    action_id: str = ""
+    domain: str = ""
+
+
+class PendingActionSchema(BaseModel):
+    """待确认操作；确认后才真正写入业务草稿。"""
+
+    id: str
+    tool: str
+    title: str
+    summary: str
+    status: Literal["pending", "executed", "failed", "rejected", "expired"]
+    expires_at: datetime
+    fields: list[dict[str, str]] = Field(default_factory=list)
+    editable: list[str] = Field(default_factory=list, description="确认前允许修改的字段")
+    result: Optional[dict[str, Any]] = None
+
+
+class ClarificationOptionSchema(BaseModel):
+    domain: str
+    label: str
+    description: str
+
+
+class ClarificationSchema(BaseModel):
+    question: str
+    original_question: str
+    options: list[ClarificationOptionSchema] = Field(default_factory=list)
+
+
+class AssistantSchema(BaseModel):
+    """本次回答使用的领域助手；只回标签，不回内部提示词。"""
+
+    domain: str
+    label: str
+    selected: bool = False
+
+
+class ConfirmActionRequest(BaseModel):
+    """确认时提交的最终字段；只允许覆盖工具声明的可编辑字段。"""
+
+    args: dict[str, Any] = Field(default_factory=dict)
+
+
 class QuestionResponse(BaseModel):
     """问答响应"""
 
@@ -214,6 +286,14 @@ class QuestionResponse(BaseModel):
     )
     #: 本次提问携带的附件（只回元数据）。材料不进引用，只说明"看过哪些材料"。
     attachments: list[QAAttachmentSchema] = Field(default_factory=list)
+    #: 本次回答读取的系统实时数据（只读工具），只回名称与结果摘要。
+    tool_trace: list[ToolTraceSchema] = Field(default_factory=list)
+    #: 本次回答生成的待确认操作；确认后才写入业务草稿。
+    pending_actions: list[PendingActionSchema] = Field(default_factory=list)
+    #: 领域路由置信度低时的方向选项；有该字段时不检索制度库。
+    clarification: Optional[ClarificationSchema] = None
+    #: 本次回答使用的领域助手；平台管理员、关闭智能体或演示模式为空。
+    assistant: Optional[AssistantSchema] = None
     #: 本次回答参考的本人资料（档案、采集表、个人材料），只回元数据。
     personal_sources: list[PersonalSourceSchema] = Field(default_factory=list)
     # 版本指纹（SEC-11 / T-SEC-11）：这条答案由哪个提示词版本、哪个工作流契约版本产出。
@@ -266,6 +346,18 @@ class QASessionItem(QuestionResponse):
                 else "grounded" if citations else "personal" if personal_sources else "advisory"
             )
         )
+        assistant = None
+        raw_assistant = getattr(record, "assistant_domain", None)
+        if raw_assistant:
+            try:
+                key = Domain(raw_assistant)
+                assistant = AssistantSchema(
+                    domain=key.value,
+                    label=DOMAIN_LABELS[key],
+                    selected=False,
+                )
+            except (ValueError, KeyError):
+                assistant = None
         return cls(
             id=str(record.id),
             question=record.question,
@@ -284,6 +376,7 @@ class QASessionItem(QuestionResponse):
             access_context=access_context,
             attachments=attachments,
             personal_sources=personal_sources,
+            assistant=assistant,
             # 本功能上线前的历史记录没有版本指纹，返回空字典，界面显示"未留痕"
             versions=dict(record.versions or {}),
         )
@@ -353,6 +446,29 @@ class QARecordListResponse(BaseModel):
 
 def _trace_id(request: Request) -> Optional[str]:
     return getattr(request.state, "trace_id", None)
+
+
+def _assistant_for(
+    user: User, body: QuestionRequest, agent_run: Any, agent_enabled: bool
+) -> Optional[AssistantSchema]:
+    """生成领域助手标签；平台管理员、关闭开关或没有领域时为空。"""
+    if not body.agent or not agent_enabled or user.role == UserRole.SYSTEM_ADMIN:
+        return None
+    domain = ""
+    if agent_run is not None:
+        trace = getattr(agent_run, "trace", None)
+        domain = trace.domain if trace is not None else getattr(agent_run, "domain", "")
+    if not domain:
+        return None
+    try:
+        key = Domain(domain)
+    except ValueError:
+        return None
+    return AssistantSchema(
+        domain=key.value,
+        label=DOMAIN_LABELS[key],
+        selected=bool(body.agent_domain),
+    )
 
 
 def _session_store(user: User) -> SessionStore:
@@ -536,6 +652,102 @@ async def ask_question(
         material_parts.append(personal.text)
     if scope_used and scope is not None:
         material_parts.append(scope.text)
+    # 只读工具：由模型选择是否需要系统实时数据；学校可在业务参数中关闭。
+    school_rules = tenant_config.get(tenant_id, "school_business", {}) or {}
+    agent_enabled = school_rules.get("agent_tools_enabled", True) is not False
+    agent_run = None
+    assistant = None
+    if body.agent and agent_enabled:
+        agent_run = await run_agent(
+            question=body.question,
+            ctx=AgentContext(
+                db=db,
+                user=user,
+                tenant_id=tenant_id,
+                request_id=_trace_id(request) or "",
+                session_id=body.session_id,
+            ),
+            data_level=data_level,
+            domain=body.agent_domain,
+        )
+        if agent_run.trace is not None:
+            observe_agent_tool(
+                agent_run.trace.domain,
+                agent_run.trace.name,
+                agent_run.trace.status,
+                agent_run.trace.duration_ms / 1000,
+            )
+        assistant = _assistant_for(user, body, agent_run, agent_enabled)
+        if agent_run.clarification is not None:
+            role_context = build_role_context(user)
+            clarification = ClarificationSchema(**asdict(agent_run.clarification))
+            observe_agent_clarification(
+                clarification.options[0].domain if clarification.options else "policy"
+            )
+            response = QuestionResponse(
+                answer=clarification.question,
+                answer_kind="advisory",
+                citations=[],
+                retrieved_count=0,
+                used_count=0,
+                has_sufficient_evidence=False,
+                warnings=["本次未检索制度库；请选择方向后重新提问。"],
+                disclaimer=DEFAULT_DISCLAIMER,
+                refused=False,
+                session_id=body.session_id,
+                access_context=AccessContextSchema(**role_context.as_dict()),
+                clarification=clarification,
+                assistant=assistant,
+                versions=version_fingerprint(tenant_id),
+            )
+            try:
+                history_response = response.model_dump(mode="json")
+                history_response.pop("answer_kind", None)
+                history_response.pop("no_answer_reason", None)
+                history_response.pop("no_answer_note", None)
+                history_response.pop("clarification", None)
+                history_response.pop("tool_trace", None)
+                history_response.pop("pending_actions", None)
+                history_response["agent_action_ids"] = []
+                history_response["assistant_domain"] = assistant.domain if assistant else None
+                history_response.pop("assistant", None)
+                async with db.begin_nested():
+                    await create_session(
+                        db,
+                        tenant_id=str(user.tenant_id),
+                        user_id=str(user.id),
+                        question=body.question,
+                        data_level=data_level.value,
+                        response=history_response,
+                    )
+            except SQLAlchemyError as exc:
+                logger.warning(
+                    "qa_history_write_failed",
+                    extra={
+                        "request_id": _trace_id(request),
+                        "error_type": type(exc).__name__,
+                    },
+                )
+                response.warnings.append("问答历史保存失败，本次回答仍可使用。")
+            await audit_operation(
+                db,
+                request,
+                user,
+                action="qa_clarify",
+                resource_type="qa",
+                data_level=data_level.value,
+                new_value={
+                    "domains": [item.domain for item in clarification.options],
+                    "original_question_length": len(body.question),
+                },
+            )
+            await db.commit()
+            return APIResponse(
+                data=response,
+                trace_id=_trace_id(request),
+            )
+        if agent_run.output and agent_run.output.text:
+            material_parts.append(agent_run.output.text)
     # 角色上下文只约束办理建议的职责边界，不受“参考我的资料”开关影响，
     # 也不写入 material_parts：它不是用户材料，更不能被当成制度依据。
     role_context = build_role_context(user)
@@ -556,11 +768,26 @@ async def ask_question(
 
     # 执行问答
     filters = knowledge_filters(user, include_expired=include_expired)
+    if body.agent_domain and body.agent_domain != "policy":
+        filters["domain"] = body.agent_domain
     rag_response = await rag_service.ask(body.question, filters=filters, session_id=body.session_id)
 
     # 转换响应
     citations = [CitationSchema(**asdict(c)) for c in rag_response.citations]
     warnings = list(rag_response.warnings) + attachment_warnings(attachments)
+    if agent_run and agent_run.output and agent_run.output.text:
+        warnings.append(
+            "本次回答使用了系统实时数据；数据来自业务台账，仅说明当前状态，不作为制度依据。"
+        )
+        warnings.extend(agent_run.output.warnings)
+    tool_traces = (
+        [ToolTraceSchema(**asdict(agent_run.trace))] if agent_run and agent_run.trace else []
+    )
+    pending_actions = (
+        [PendingActionSchema(**asdict(agent_run.pending))]
+        if agent_run and agent_run.pending
+        else []
+    )
     if not body.include_personal and _PERSONAL_QUERY_HINT.search(body.question):
         warnings.append("这个问题涉及本人情况；如需结合本人档案或材料回答，请开启“参考我的资料”。")
     if attachments:
@@ -610,6 +837,9 @@ async def ask_question(
         access_context=AccessContextSchema(**role_context.as_dict()),
         attachments=[QAAttachmentSchema(**item.summary()) for item in attachments],
         personal_sources=personal_sources,
+        tool_trace=tool_traces,
+        pending_actions=pending_actions,
+        assistant=assistant,
         # 版本留痕（SEC-11）：在"回答产生的那一刻"记下当时的提示词与工作流契约版本，
         # 而不是事后按当前配置倒推——配置随时可改，倒推会把旧答案说成新版本的产物。
         versions=version_fingerprint(tenant_id),
@@ -622,6 +852,13 @@ async def ask_question(
         # 原因说明是响应期派生字段，未落库；历史回看按引用/检索数量重新推导。
         history_response.pop("no_answer_reason", None)
         history_response.pop("no_answer_note", None)
+        # 工具轨迹是响应期字段；只保存待确认操作编号，历史回看时读取当前状态。
+        history_response["agent_action_ids"] = [item.id for item in pending_actions]
+        history_response.pop("tool_trace", None)
+        history_response.pop("pending_actions", None)
+        history_response.pop("clarification", None)
+        history_response["assistant_domain"] = assistant.domain if assistant else None
+        history_response.pop("assistant", None)
         async with db.begin_nested():
             await create_session(
                 db,
@@ -655,6 +892,9 @@ async def ask_question(
             ],
             # 角色与范围是回答当时的权限快照；个人信息和材料正文不进入审计。
             "access_context": role_context.as_dict(),
+            # 只读工具的名称、状态与摘要；不记录工具返回的名单和正文。
+            "agent_tools": [item.model_dump() for item in tool_traces],
+            "pending_actions": [item.id for item in pending_actions],
         },
     )
     await db.commit()
@@ -663,6 +903,124 @@ async def ask_question(
         data=response,
         trace_id=_trace_id(request),
     )
+
+
+def _pending_schema(action: QaAgentAction) -> PendingActionSchema:
+    info = pending_info(action)
+    return PendingActionSchema(
+        id=info.id,
+        tool=info.tool,
+        title=info.title,
+        summary=info.summary,
+        status=info.status,  # type: ignore[arg-type]
+        expires_at=info.expires_at,
+        fields=info.fields,
+        editable=info.editable,
+        result=action.result if isinstance(action.result, dict) else None,
+    )
+
+
+@router.post(
+    "/qa/actions/{action_id}/confirm",
+    response_model=APIResponse[PendingActionSchema],
+    summary="确认并执行智能体草稿操作",
+    tags=["知识问答"],
+)
+async def confirm_qa_action(
+    action_id: str,
+    request: Request,
+    body: Optional[ConfirmActionRequest] = None,
+    user: User = Depends(_require_query),
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[PendingActionSchema]:
+    """确认后执行写操作；重复确认、过期或越权一律拒绝。"""
+    try:
+        action, _output = await confirm_action(
+            db,
+            user,
+            action_id,
+            request_id=_trace_id(request) or "",
+            overrides=body.args if body else None,
+        )
+    except HTTPException:
+        # 过期、失败等状态需要落库，否则下一次读取仍显示 pending。
+        await db.commit()
+        raise
+    await audit_operation(
+        db,
+        request,
+        user,
+        action="qa_agent_confirm",
+        resource_type="qa_agent_action",
+        resource_id=str(action.id),
+        data_level="internal",
+        new_value={
+            "tool": action.tool_name,
+            "status": action.status,
+            "edited": action.edited_at is not None,
+            # 只记录字段名，不把通知正文或会议议程写进审计。
+            "changed_fields": changed_fields(action),
+            "result": action.result,
+        },
+    )
+    await db.commit()
+    return APIResponse(data=_pending_schema(action), trace_id=_trace_id(request))
+
+
+@router.post(
+    "/qa/actions/{action_id}/cancel",
+    response_model=APIResponse[PendingActionSchema],
+    summary="取消智能体待确认操作",
+    tags=["知识问答"],
+)
+async def cancel_qa_action(
+    action_id: str,
+    request: Request,
+    user: User = Depends(_require_query),
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[PendingActionSchema]:
+    """取消尚未执行的待确认操作；已执行的操作不能取消。"""
+    action = await cancel_action(db, user, action_id)
+    await audit_operation(
+        db,
+        request,
+        user,
+        action="qa_agent_cancel",
+        resource_type="qa_agent_action",
+        resource_id=str(action.id),
+        data_level="internal",
+        new_value={"tool": action.tool_name, "status": action.status},
+    )
+    await db.commit()
+    return APIResponse(data=_pending_schema(action), trace_id=_trace_id(request))
+
+
+async def _actions_for_sessions(
+    db: AsyncSession, user: User, records: list[QASession]
+) -> dict[str, QaAgentAction]:
+    """按历史记录里的编号批量读取当前待确认操作状态。"""
+    ids = {
+        str(action_id)
+        for record in records
+        for action_id in (getattr(record, "agent_action_ids", None) or [])
+    }
+    if not ids:
+        return {}
+    rows = (
+        (
+            await db.execute(
+                select(QaAgentAction).where(
+                    QaAgentAction.id.in_(ids),
+                    QaAgentAction.tenant_id == str(user.tenant_id),
+                    QaAgentAction.user_id == str(user.id),
+                    QaAgentAction.is_deleted.is_(False),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return {str(row.id): row for row in rows}
 
 
 @router.get(
@@ -685,9 +1043,19 @@ async def list_qa_sessions(
         page=page,
         page_size=page_size,
     )
+    actions = await _actions_for_sessions(db, user, records)
+    items = []
+    for record in records:
+        item = QASessionItem.from_record(record)
+        item.pending_actions = [
+            _pending_schema(actions[action_id])
+            for action_id in (record.agent_action_ids or [])
+            if action_id in actions
+        ]
+        items.append(item)
     return APIResponse(
         data=QASessionListResponse(
-            items=[QASessionItem.from_record(record) for record in records],
+            items=items,
             total=total,
             page=page,
             page_size=page_size,

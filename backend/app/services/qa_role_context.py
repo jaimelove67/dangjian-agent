@@ -32,7 +32,7 @@ ROLE_LABELS: dict[UserRole, str] = {
     UserRole.SCHOOL_ADMIN: "校级管理员",
     UserRole.DEPARTMENT_ADMIN: "院系管理员",
     UserRole.BRANCH_SECRETARY: "支部书记",
-    UserRole.ORGANIZER: "组织员",
+    UserRole.ORGANIZER: "支部组织委员",
     UserRole.MEMBER: "普通党员",
     UserRole.APPLICANT: "入党申请人",
 }
@@ -105,6 +105,7 @@ _ROLE_GUIDANCE: dict[UserRole, dict[str, tuple[str, ...]]] = {
     },
     UserRole.ORGANIZER: {
         "capabilities": (
+            "以支部组织委员身份登记材料、培养记录和党务办理",
             "查看本支部党员档案、材料和组织生活记录",
             "创建和维护会议草稿，协助登记会议材料",
             "协助维护课程、活动和材料草稿",
@@ -112,7 +113,7 @@ _ROLE_GUIDANCE: dict[UserRole, dict[str, tuple[str, ...]]] = {
         "boundaries": (
             "不能代替支部书记提交、审核或归档会议",
             "不能代替支部书记确认阶段流转或组织认定",
-            "不办理校级账号、业务参数和电子档案效力确认",
+            "不办理院系、校级事项；院系组织员（党务办公室主任）请使用院系管理员账号",
         ),
     },
     UserRole.MEMBER: {

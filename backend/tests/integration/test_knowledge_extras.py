@@ -24,6 +24,7 @@ from app.db.session import get_db
 from app.deps import get_current_tenant, get_current_user
 from app.main import app
 from app.models.org import OrgUnit
+from app.models.knowledge import EmbeddingChunk, KnowledgeDoc
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 from app.rag.retrieval.access import knowledge_filters
@@ -602,3 +603,85 @@ async def test_replace_content_keeps_reason_and_accepts_fixed_file(kb_url):
         )
         assert fixed.status_code == 200, fixed.text
         assert fixed.json()["data"]["chunk_count"] >= 1
+
+
+@pytest.mark.asyncio
+async def test_shared_public_library_only_from_platform_tenant(kb_url):
+    """公共库只认平台租户维护的条目。
+
+    学校租户把文档标成 central + public，原本会顺着公共库分支外溢给全平台；
+    修复后只在本校可见，避免别校把某校抓取、上传或演示用的资料当成本校依据。
+    """
+    marker = "公共库归属隔离专用原文"
+    reader = actor("kb-reader", UserRole.MEMBER, "school-b", "kb-b")
+    engine = create_async_engine(kb_url, poolclass=NullPool)
+    try:
+        async with AsyncSession(engine, expire_on_commit=False) as db:
+            with tenant_context("kb-a"):
+                db.add(
+                    Tenant(
+                        id="kb-platform",
+                        tenant_id="kb-platform",
+                        name="合成平台",
+                        tenant_type="platform",
+                        path="kb-platform",
+                        config={},
+                    )
+                )
+                await db.commit()
+
+            for tenant, document_id in (
+                ("kb-a", "SCHOOL-CENTRAL-001"),
+                ("kb-platform", "PLATFORM-CENTRAL-001"),
+            ):
+                with tenant_context(tenant):
+                    document = KnowledgeDoc(
+                        tenant_id=tenant,
+                        doc_id=document_id,
+                        file_name="central.txt",
+                        title="中央制度节选",
+                        issuer="合成单位",
+                        level="central",
+                        visibility="public",
+                        security_level="public",
+                        effective_date=date(2020, 1, 1),
+                        status="effective",
+                        review_status="published",
+                        doc_metadata={"org_unit_id": "school-a"},
+                    )
+                    db.add(document)
+                    await db.flush()
+                    db.add(
+                        EmbeddingChunk(
+                            tenant_id=tenant,
+                            doc_id=document.id,
+                            chunk_id=document_id + "-1",
+                            content=marker,
+                            sequence=1,
+                        )
+                    )
+                    await db.commit()
+
+        hits = await keyword_hits(engine, reader, marker)
+        # 平台租户维护的公共库内容跨校可见，学校租户下的同类条目不外溢。
+        assert "PLATFORM-CENTRAL-001" in hits
+        assert "SCHOOL-CENTRAL-001" not in hits
+    finally:
+        # 清理本用例新增的条目与租户，避免影响其他用例的租户/文档计数预期。
+        async with AsyncSession(engine, expire_on_commit=False) as db:
+            await db.execute(
+                text(
+                    "update knowledge_docs set is_deleted = true "
+                    "where doc_id in ('SCHOOL-CENTRAL-001', 'PLATFORM-CENTRAL-001')"
+                )
+            )
+            await db.execute(
+                text(
+                    "update embedding_chunks set is_deleted = true "
+                    "where chunk_id like 'SCHOOL-CENTRAL-001%' "
+                    "or chunk_id like 'PLATFORM-CENTRAL-001%'"
+                )
+            )
+            await db.execute(text("update tenants set is_deleted = true where id = 'kb-platform'"))
+            await db.commit()
+        await engine.dispose()

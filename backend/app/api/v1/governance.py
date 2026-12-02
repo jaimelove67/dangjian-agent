@@ -273,6 +273,8 @@ async def users(
         data["member_profile_id"] = str(profile.id) if profile else None
         data["member_profile_name"] = profile.name if profile else ""
         data["member_profile_org"] = profile.org_name if profile else ""
+        # 账号角色只表达权限；积极分子等身份由档案阶段区分，列表据此显示正确称谓。
+        data["member_profile_stage"] = profile.current_stage if profile else None
         items.append(data)
     return response(request, {"items": items})
 
@@ -315,6 +317,7 @@ async def link_user_member_profile(
     data["member_profile_id"] = str(profile.id) if profile else None
     data["member_profile_name"] = profile.name if profile else ""
     data["member_profile_org"] = profile.org_name if profile else ""
+    data["member_profile_stage"] = profile.current_stage if profile else None
     try:
         await audit_operation(
             db,

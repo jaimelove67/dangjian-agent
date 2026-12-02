@@ -7,12 +7,13 @@
 from datetime import date
 from typing import Any
 
-from sqlalchemy import Result, Select, and_, or_
+from sqlalchemy import Result, Select, and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import get_role_profile
 from app.core.tenant import TenantIsolationError, bypass_tenant_filter, get_tenant_id
 from app.models.knowledge import EmbeddingChunk, KnowledgeDoc
+from app.models.tenant import Tenant
 from app.models.user import User
 
 DATA_LEVELS = ("public", "internal", "sensitive", "classified")
@@ -41,6 +42,19 @@ def knowledge_filters(
     }
 
 
+def public_library_owner_ids():
+    """公共库归属租户：只承认平台租户维护的条目。
+
+    公共库是「平台统一维护、各校共用」的中央与省级资料。学校租户下即使把文档
+    标成 central + public，也只能在本校可见——否则某校抓取、上传或演示用的资料
+    会顺着公共库分支外溢到全平台，别的学校会把它当成本校问答依据。
+    """
+    return select(Tenant.id).where(
+        Tenant.tenant_type == "platform",
+        Tenant.is_deleted.is_(False),
+    )
+
+
 def apply_knowledge_access(stmt: Select, filters: dict[str, Any], *, chunks: bool = True) -> Select:
     """强制限制租户、公开共享、角色、组织和有效日期。"""
     tenant_id = filters.get("tenant_id") or get_tenant_id()
@@ -52,6 +66,7 @@ def apply_knowledge_access(stmt: Select, filters: dict[str, Any], *, chunks: boo
         raise TenantIsolationError("知识查询的数据级别非法")
     permitted_levels = DATA_LEVELS[: min(DATA_LEVELS.index(maximum) + 1, 3)]
     public_library = and_(
+        KnowledgeDoc.tenant_id.in_(public_library_owner_ids()),
         KnowledgeDoc.visibility == "public",
         KnowledgeDoc.security_level == "public",
         KnowledgeDoc.level.in_(["central", "provincial"]),
@@ -96,13 +111,26 @@ def apply_knowledge_access(stmt: Select, filters: dict[str, Any], *, chunks: boo
     elif filters.get("status"):
         stmt = stmt.where(KnowledgeDoc.status == filters["status"])
     # 公共库内容须经审核发布（T-KB-12）：未发布内容不参与检索与问答依据，
-    # 只有知识库管理/审核界面显式要求查看待审内容时才放行。
+    # 只有知识库管理/审核界面显式要求查看待审内容时才放行。放行范围限定本租户：
+    # 平台公共库的待审条目只对平台审核人可见，学校管理员看到的是空待审队列，
+    # 避免把别的租户尚未审核的标题暴露出去。
     if not filters.get("include_unpublished", False):
         stmt = stmt.where(KnowledgeDoc.review_status == "published")
+    else:
+        stmt = stmt.where(
+            or_(
+                KnowledgeDoc.review_status == "published",
+                KnowledgeDoc.tenant_id == tenant_id,
+            )
+        )
     if filters.get("doc_ids"):
         stmt = stmt.where(KnowledgeDoc.doc_id.in_(filters["doc_ids"]))
     if filters.get("security_level"):
         stmt = stmt.where(KnowledgeDoc.security_level == filters["security_level"])
+    # 领域过滤：制度类文档作为通用依据始终保留，其余只取当前领域。
+    domain = filters.get("domain")
+    if domain:
+        stmt = stmt.where(or_(KnowledgeDoc.domain == domain, KnowledgeDoc.domain == "policy"))
     return stmt
 
 

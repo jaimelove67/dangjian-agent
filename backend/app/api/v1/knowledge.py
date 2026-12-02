@@ -36,6 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.audit import audit_operation
 from app.core.config import settings
 from app.core.constants import AuditAction, DocumentStatus, DocumentValidity
+from app.core.domains import Domain
 from app.core.security import BS_ALL, Permission, get_role_profile, has_permission
 from app.core.tenant import bypass_tenant_filter
 from app.db.session import get_db
@@ -280,6 +281,9 @@ async def create_knowledge_document(
     doc_status: str = Form("effective", alias="status", description="effective/expired/abolished"),
     doc_number: str | None = Form(None),
     summary: str | None = Form(None),
+    domain: str = Form(
+        "policy", description="业务领域：policy/organization/meeting/learning/notification/platform"
+    ),
     user: User = Depends(_require_manage),
     tenant_id: str = Depends(get_current_tenant),
     db: AsyncSession = Depends(get_db),
@@ -311,6 +315,8 @@ async def create_knowledge_document(
         raise HTTPException(status_code=403, detail="共享公共库只能由系统管理员维护")
     if visibility in ("department", "branch") and not user.org_unit_id:
         raise HTTPException(status_code=422, detail="此可见范围需要账号关联组织单元")
+    if domain not in {item.value for item in Domain}:
+        raise HTTPException(status_code=422, detail="业务领域不合法")
 
     metadata: dict[str, Any] = {
         "doc_id": doc_id,
@@ -320,6 +326,7 @@ async def create_knowledge_document(
         "doc_number": doc_number,
         "level": level,
         "visibility": visibility,
+        "domain": domain,
         "security_level": security_level,
         "effective_date": effective_date,
         "expiration_date": expiration_date,
@@ -955,6 +962,10 @@ class DocumentMetadataPatch(BaseModel):
     doc_number: str | None = Field(None, max_length=100)
     level: str | None = Field(None, pattern="^(central|provincial|school|department)$")
     visibility: str | None = Field(None, pattern="^(public|school|department|branch)$")
+    domain: str | None = Field(
+        None,
+        pattern="^(policy|organization|meeting|learning|notification|platform)$",
+    )
     security_level: str | None = Field(None, pattern="^(public|internal|sensitive|classified)$")
     authority: str | None = Field(None, pattern=_AUTHORITY_PATTERN)
     validity: str | None = Field(None, pattern=_VALIDITY_PATTERN)

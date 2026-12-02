@@ -42,7 +42,7 @@ def test_applicant_context_keeps_public_knowledge_only():
 def test_organizer_cannot_replace_branch_secretary():
     context = build_role_context(_user(UserRole.ORGANIZER))
 
-    assert context.role_label == "组织员"
+    assert context.role_label == "支部组织委员"
     assert "创建和维护会议草稿" in context.text
     assert "不能代替支部书记提交、审核或归档会议" in context.text
 

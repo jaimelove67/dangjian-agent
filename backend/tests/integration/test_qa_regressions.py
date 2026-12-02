@@ -299,3 +299,168 @@ def test_invalid_or_classified_data_never_calls_models(qa_client, level, expecte
     assert response.status_code == expected
     retrieve.assert_not_awaited()
     generate.assert_not_awaited()
+
+
+def test_agent_mode_without_tool_choice_falls_back_to_normal_answer(qa_client):
+    client, _retrieve, _generate = qa_client
+    response = client.post(
+        "/api/v1/qa",
+        json={"question": "发展对象转预备党员需要哪些材料？", "agent": True},
+    )
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["tool_trace"] == []
+    assert data["answer"]
+
+
+def test_agent_mode_returns_tool_trace_and_warning(qa_client, monkeypatch):
+    from app.agent import AgentRun, ToolOutput, ToolTrace
+
+    async def fake_run_agent(**_kwargs):
+        return AgentRun(
+            trace=ToolTrace(
+                name="my_tasks",
+                title="待办与提醒",
+                status="executed",
+                summary="待审材料 1 份",
+                record_count=1,
+            ),
+            output=ToolOutput(
+                summary="待审材料 1 份",
+                text="[系统实时数据：本人待办]\n待审材料：1 份",
+                record_count=1,
+            ),
+        )
+
+    monkeypatch.setattr("app.api.v1.qa.run_agent", fake_run_agent)
+    client, _retrieve, _generate = qa_client
+    response = client.post(
+        "/api/v1/qa",
+        json={"question": "我还有哪些待办？", "agent": True},
+    )
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["tool_trace"][0]["name"] == "my_tasks"
+    assert data["tool_trace"][0]["status"] == "executed"
+    assert any("系统实时数据" in warning for warning in data["warnings"])
+
+
+def test_agent_response_includes_assistant_domain(qa_client, monkeypatch):
+    from app.agent import AgentRun, ToolOutput, ToolTrace
+
+    async def fake_run_agent(**_kwargs):
+        return AgentRun(
+            trace=ToolTrace(
+                name="meeting_status",
+                title="会议与归档情况",
+                status="executed",
+                summary="近 30 天会议 3 条",
+                domain="meeting",
+            ),
+            output=ToolOutput(
+                summary="近 30 天会议 3 条",
+                text="[系统实时数据：会议情况]\n近 30 天会议 3 条",
+                record_count=3,
+            ),
+        )
+
+    monkeypatch.setattr("app.api.v1.qa.run_agent", fake_run_agent)
+    client, _retrieve, _generate = qa_client
+    response = client.post(
+        "/api/v1/qa",
+        json={"question": "最近会议情况怎么样？", "agent": True, "agent_domain": "meeting"},
+    )
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["assistant"]["domain"] == "meeting"
+    assert data["assistant"]["label"] == "三会一课"
+    assert data["assistant"]["selected"] is True
+
+
+def test_agent_mode_returns_pending_action(qa_client, monkeypatch):
+    from datetime import datetime, timedelta
+
+    from app.agent import AgentRun, ToolTrace
+    from app.agent.schemas import PendingActionInfo
+
+    async def fake_run_agent(**_kwargs):
+        return AgentRun(
+            trace=ToolTrace(
+                name="create_meeting_draft",
+                title="生成会议草稿",
+                status="pending",
+                action_id="action-1",
+            ),
+            pending=PendingActionInfo(
+                id="action-1",
+                tool="create_meeting_draft",
+                title="生成会议草稿",
+                summary="只生成草稿",
+                status="pending",
+                expires_at=datetime.utcnow() + timedelta(minutes=10),
+                fields=[{"key": "title", "label": "会议标题", "value": "专题党课"}],
+            ),
+        )
+
+    monkeypatch.setattr("app.api.v1.qa.run_agent", fake_run_agent)
+    client, _retrieve, _generate = qa_client
+    response = client.post(
+        "/api/v1/qa",
+        json={"question": "帮我起草下月专题党课", "agent": True},
+    )
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["pending_actions"][0]["id"] == "action-1"
+    assert data["pending_actions"][0]["status"] == "pending"
+    assert data["pending_actions"][0]["fields"][0]["label"] == "会议标题"
+
+
+def test_agent_clarification_returns_options_without_retrieval(qa_client, monkeypatch):
+    from app.agent import AgentRun
+    from app.agent.schemas import ClarificationInfo
+
+    async def fake_run_agent(**_kwargs):
+        return AgentRun(
+            domain="organization",
+            clarification=ClarificationInfo(
+                question="请选择你想办理的方向，我会按所选模块继续。",
+                original_question="帮我处理一下材料",
+                options=[
+                    {
+                        "domain": "organization",
+                        "label": "组织与党员",
+                        "description": "查党员、组织进度、待办与材料",
+                    }
+                ],
+            ),
+        )
+
+    monkeypatch.setattr("app.api.v1.qa.run_agent", fake_run_agent)
+    client, retrieve, generate = qa_client
+    response = client.post(
+        "/api/v1/qa",
+        json={"question": "帮我处理一下材料", "agent": True},
+    )
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["clarification"]["options"][0]["domain"] == "organization"
+    assert data["clarification"]["original_question"] == "帮我处理一下材料"
+    assert data["assistant"]["label"] == "组织与党员"
+    assert data["citations"] == []
+    retrieve.assert_not_awaited()
+    generate.assert_not_awaited()
+
+
+def test_agent_domain_filters_knowledge_retrieval(qa_client):
+    client, retrieve, _generate = qa_client
+    retrieve.return_value = [chunk()]
+    response = client.post(
+        "/api/v1/qa",
+        json={
+            "question": "支部会议怎么开展？",
+            "agent": True,
+            "agent_domain": "meeting",
+        },
+    )
+    assert response.status_code == 200
+    assert retrieve.await_args.kwargs["filters"]["domain"] == "meeting"

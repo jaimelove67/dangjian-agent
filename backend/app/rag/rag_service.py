@@ -1,9 +1,12 @@
 """正式 RAG 服务：将真实检索和模型调用接入同一条六阶段问答链。"""
 
+import logging
+import re
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Optional, Sequence, cast
 
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.chains.qa_chain import QAChain
@@ -11,12 +14,38 @@ from app.chains.session import SessionStore
 from app.core.config import settings, tenant_config
 from app.llm.base import DataLevel, TaskType
 from app.llm.service import get_model_service
+from app.models.knowledge import KnowledgeDoc
 from app.rag.privacy import content_level, require_cloud_eligible
-from app.rag.retrieval.access import DATA_LEVELS
+from app.rag.retrieval.access import DATA_LEVELS, apply_knowledge_access, execute_knowledge_query
 from app.rag.retrieval.base import RetrievalResult
 from app.rag.retrieval.hybrid import HybridRetriever
 from app.rag.verifier import RetrievedChunk
 from app.schemas.qa import DEFAULT_DISCLAIMER, QAResponse
+
+logger = logging.getLogger(__name__)
+
+_QUOTED_DOC_RE = re.compile(r"《([^》]{2,120})》")
+_DOC_FILE_RE = re.compile(
+    r"([^\s，。；：、“”‘’《》]{2,160}\.(?:pdf|docx?|txt|wps))",
+    re.IGNORECASE,
+)
+
+
+def referenced_doc_terms(question: str) -> list[str]:
+    """提取问题中明确提到的文件名或制度标题，供无答案时核对文件状态。
+
+    只认书名号内的标题和带常见文档扩展名的名称，避免把普通引号里的
+    口语短语当成文件名，误报“文件不存在”。
+    """
+    terms = [match.group(1).strip() for match in _QUOTED_DOC_RE.finditer(question)]
+    terms.extend(match.group(1).strip() for match in _DOC_FILE_RE.finditer(question))
+    return list(dict.fromkeys(term for term in terms if len(term) >= 2))[:5]
+
+
+def _like_pattern(value: str) -> str:
+    """把用户提供的标题转成 LIKE 模式，转义通配符。"""
+    escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
 
 
 @dataclass
@@ -236,7 +265,10 @@ class RAGService:
             session_id=session_id,
             include_expired=filters.get("include_expired", False),
         )
-        no_answer_reason, no_answer_note = self._no_answer_meta(response, retriever.retrieved_count)
+        file_state = await self._diagnose_referenced_file(question, filters)
+        no_answer_reason, no_answer_note = self._no_answer_meta(
+            response, retriever.retrieved_count, file_state=file_state
+        )
         citations = [
             Citation(
                 title=c.doc_name,
@@ -284,12 +316,92 @@ class RAGService:
             no_answer_note=no_answer_note,
         )
 
+    async def _diagnose_referenced_file(self, question: str, filters: dict[str, Any]) -> str | None:
+        """核对问题点名的文件当前是否可见、有效。
+
+        只在无引用时用于解释原因，不读取文件正文，也不改变检索和授权规则。
+        返回 ``missing`` / ``unavailable`` / ``available``；没有点名文件时返回空。
+        """
+        terms = referenced_doc_terms(question)
+        if not terms:
+            return None
+        clauses = []
+        for term in terms:
+            pattern = _like_pattern(term)
+            clauses.extend(
+                [
+                    KnowledgeDoc.title.ilike(pattern, escape="\\"),
+                    KnowledgeDoc.file_name.ilike(pattern, escape="\\"),
+                ]
+            )
+        stmt = (
+            select(
+                KnowledgeDoc.status,
+                KnowledgeDoc.validity,
+                KnowledgeDoc.review_status,
+                KnowledgeDoc.effective_date,
+                KnowledgeDoc.expiration_date,
+            )
+            .where(or_(*clauses))
+            .limit(10)
+        )
+        try:
+            # 只放宽时效过滤以解释“已失效”，不放开未审核内容：未发布文件
+            # 的存在性不应通过诊断提示透露，按“未找到/可能未发布”处理。
+            stmt = apply_knowledge_access(
+                stmt,
+                {**filters, "include_expired": True, "include_future": True},
+                chunks=False,
+            )
+            rows = (await execute_knowledge_query(self.db, stmt)).all()
+        except Exception:  # pragma: no cover - 诊断失败不能阻断正常问答
+            logger.warning("referenced_file_diagnosis_failed", exc_info=True)
+            return None
+        if not isinstance(rows, (list, tuple)):
+            return None
+        if not rows:
+            return "missing"
+        today = date.today()
+        for row in rows:
+            if (
+                row.review_status == "published"
+                and row.status == "effective"
+                and row.validity == "effective"
+                and (row.effective_date is None or row.effective_date <= today)
+                and (row.expiration_date is None or row.expiration_date >= today)
+            ):
+                return "available"
+        return "unavailable"
+
     def _no_answer_meta(
-        self, response: QAResponse, retrieved_count: int
+        self,
+        response: QAResponse,
+        retrieved_count: int,
+        *,
+        file_state: str | None = None,
     ) -> tuple[str | None, str | None]:
         """无依据时给出可核对的原因，避免把“没检索到段落”说成“文件未上传”。"""
         if response.citations:
             return None, None
+        if self.material or self.material_only:
+            return (
+                "material_only",
+                "本次只依据你提供的材料或本人资料整理，不作为制度依据。",
+            )
+        # 用户点名了文件时，文件本身的状态比“引用核验失败”更能解释问题；
+        # 但文件确实存在且检索到内容时，仍保留引用核验失败的原因。
+        if file_state == "missing":
+            return (
+                "file_not_found",
+                "未在你当前可见范围内找到问题中提到的文件；可能尚未上传、未发布"
+                "或不在你的授权范围，请到党建工作库核对文件名。",
+            )
+        if file_state == "unavailable":
+            return (
+                "file_unavailable",
+                "已找到问题中提到的文件，但它当前未发布、尚未生效或已失效，"
+                "暂不能作为回答依据；请到党建工作库核对文件状态。",
+            )
         if any(
             marker in warning
             for warning in response.warnings
@@ -299,10 +411,11 @@ class RAGService:
                 "citation_failed",
                 "已找到相关内容，但未通过引用核验，暂不能作为结论。",
             )
-        if self.material or self.material_only:
+        if file_state == "available":
             return (
-                "material_only",
-                "本次只依据你提供的材料或本人资料整理，不作为制度依据。",
+                "file_no_answer",
+                "文件已发布且在可见范围内，但本次没有检索到可引用的段落；"
+                "可补充条款、章节或关键词后再问。",
             )
         if retrieved_count == 0:
             return (
