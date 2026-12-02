@@ -12,5 +12,6 @@ RUN VITE_DATA_MODE=${VITE_DATA_MODE} VITE_API_BASE_URL=${VITE_API_BASE_URL} npm 
 
 FROM ${NGINX_IMAGE}
 COPY deploy/nginx-http.conf /etc/nginx/conf.d/default.conf
+COPY deploy/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /frontend/dist /usr/share/nginx/html
 EXPOSE 80

@@ -111,6 +111,10 @@ def main() -> None:
         help="确认执行演示数据修复；未提供时只做检查不写库",
     )
     args = parser.parse_args()
+    # 演示数据修复只允许在非生产环境执行：它会把演示节选改成公共可见、现行有效，
+    # 在生产环境跑一次就会污染本校问答依据，且不会进入审核留痕。
+    if settings.ENV == "production":
+        raise SystemExit("演示数据修复脚本禁止在生产环境运行")
 
     if not args.yes:
         print("未提供 --yes：仅检查文档是否存在，不修改数据。")

@@ -42,3 +42,22 @@ secrets/
 *.key
 *.pem
 .DS_Store
+
+# 业务素材：模板扫描件、成套真实学生材料、批量截图
+# 体积大（约 105MB）且含个人信息，不入库；需要时用 scripts 重新生成或从学校原件取
+docs/发展党员材料模板/
+docs/发展党员材料模板.zip
+docs/发展党员材料图像模板/
+docs/发展党员材料图像模板*.zip
+docs/杨博文发展党员材料包*/
+docs/杨博文发展党员材料包*.zip
+docs/发展党员测试上传材料*/
+docs/发展党员测试上传材料*.zip
+docs/screenshots/manual/
+
+# 本机账号与凭据文件，不得入库
+账号密码.txt
+*账号密码*.txt
+*账号密码*.csv
+credentials*.txt
+secrets*.txt

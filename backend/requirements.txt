@@ -92,7 +92,7 @@ prometheus-client==0.19.0
 celery==5.3.6
 flower==2.0.1
 # Flower 的 Web 监控依赖；固定在已修复版本，避免已知漏洞。
-tornado==6.6
+tornado==6.6.1
 
 # ==================== 工具�?====================
 # HTTP 客户�?

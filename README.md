@@ -35,7 +35,7 @@ worker/、.openai/    Sites 兼容打包入口
 1. 在根目录执行 `npm ci` 安装当前 React 前端依赖。
 2. 在 `backend/` 建立虚拟环境，使用 `requirements-dev.lock` 安装开发环境，或使用 `requirements.lock` 安装运行环境；安装时使用 `pip install --require-hashes -r <锁文件>`。
 3. 从 `backend/.env.example` 准备 `backend/.env`，配置数据库、Redis、认证及原件加密参数。模型凭据只在服务端配置。
-4. 新环境按 [迁移说明](backend/migrations/README.md) 准备数据库；已有数据库升级前先确认目标并完成备份。当前迁移头为 `047_member_material_review`。
+4. 新环境按 [迁移说明](backend/migrations/README.md) 准备数据库；已有数据库升级前先确认目标并完成备份。当前迁移头为 `053_qa_session_assistant_domain`。
 5. 配置完成后，在根目录执行 `npm run dev:all`，统一启动 FastAPI 和 React；前端代理自动指向该次启动的后端。
 
 `npm run dev:frontend` 和 `npm run dev:backend` 可分别启动两端。单独启动前端时，默认使用浏览器工作区数据；连接后端须设置 `VITE_DATA_MODE=live`。后端模式按登录账号校验角色和租户，不回退到浏览器工作区记录。正式账号及初始权限按实际部署流程准备。
@@ -46,7 +46,13 @@ worker/、.openai/    Sites 兼容打包入口
 | `npm run build:frontend` | 独立前端构建至 `frontend/dist/` |
 | `npm run build` | 构建根目录 `dist/`，保留 Sites 兼容入口 |
 | `npm test` | 当前 React 契约、业务边界和开发入口回归 |
+| `npm run lint` | ESLint 检查前端源码与测试（含 React Hooks 规则） |
+| `npm run test:ui` | 无头浏览器按角色登录并逐个访问侧栏页面 |
 | `npm run test:sites` | 验证 Sites 静态资源及路由兼容 |
+| `npm run check:budget` | 校验首屏 JS/CSS 与图片体积预算 |
+| `npm run check:secrets` | 检查已跟踪文件中的私钥与凭据 |
+
+首屏优化使用按路由懒加载、内容指纹图片和 Nginx gzip；构建后可用 `npm run check:budget` 复核预算。替换大图后重新生成 WebP 的方式见 [前端性能与资源预算](docs/frontend-performance.md)。
 
 ## 验证与业务边界
 
@@ -58,7 +64,11 @@ worker/、.openai/    Sites 兼容打包入口
 
 ## 相关文档
 
+- [操作手册（Markdown）](docs/operation-manual.md)
+- [操作手册（Word）](docs/高校智慧党建平台2.0操作手册.docx)
 - [接口与业务边界](docs/backend-contract.md)
+- [智能体工具与待确认操作](docs/agent-tools.md)
+- [上线验收清单](docs/release-acceptance.md)
 - [角色、权限与办理流程](docs/role-access.md)
 - [密码、申请与会话安全](docs/password-security.md)
 - [材料填写建议](docs/material-suggestions.md)

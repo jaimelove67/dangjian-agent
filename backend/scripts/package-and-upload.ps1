@@ -28,6 +28,11 @@ $tarArgs = @(
     "-czf", $Archive,
     "--exclude=.git",
     "--exclude=.env", "--exclude=.env.*",   # 本机密钥不入包；服务器用环境模板自行配置
+    "--exclude=账号密码.txt", "--exclude=*账号密码*", "--exclude=*密码*.txt",
+    "--exclude=docs",                       # 验收文档、截图和材料包不进入生产包
+    "--exclude=venv-lock", "--exclude=backend/frontend-test",
+    "--exclude=*.tar.gz", "--exclude=*.zip", "--exclude=*.docx", "--exclude=*.pdf",
+    "--exclude=.coverage*", "--exclude=patches", "--exclude=design-qa.md",
     "--exclude=.venv*",
     "--exclude=node_modules",
     "--exclude=dist", "--exclude=backend/frontend",
