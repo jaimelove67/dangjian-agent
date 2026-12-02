@@ -25,6 +25,7 @@ from app.api.v1 import (
     governance,
     health,
     internal_notifications,
+    development_form,
     knowledge,
     meeting,
     member,
@@ -266,6 +267,7 @@ app.include_router(study.router, prefix="/api/v1", tags=["中心组学习"])
 app.include_router(notifications.router, prefix="/api/v1", tags=["通知渠道"])
 app.include_router(internal_notifications.router, prefix="/api/v1", tags=["站内提醒"])
 app.include_router(party_fee.router, prefix="/api/v1", tags=["党费缴纳"])
+app.include_router(development_form.router, prefix="/api/v1", tags=["发展党员"])
 app.include_router(school_business.router, prefix="/api/v1", tags=["学校业务"])
 app.include_router(education.router, prefix="/api/v1", tags=["学习与活动"])
 app.include_router(external_updates.router, prefix="/api/v1", tags=["组织生活"])

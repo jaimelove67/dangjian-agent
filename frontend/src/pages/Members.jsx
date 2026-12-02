@@ -29,6 +29,7 @@ import {
 } from "../organization-tree";
 import { todayIso } from "../league-eligibility";
 import { OrgTreeEditor } from "../components/OrgTreeEditor";
+import { FormMappingDialog } from "./development/FormMappingDialog";
 import {
   PageHeader,
   PanelTitle,
@@ -434,6 +435,7 @@ export function Members({ mode = "members" }) {
   const [importBusy, setImportBusy] = useState(false);
   const [importError, setImportError] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [mappingOpen, setMappingOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [orgOptions, setOrgOptions] = useState(() =>
@@ -713,6 +715,12 @@ export function Members({ mode = "members" }) {
           ))}
         </Select>
         <div className="toolbar-spacer" />
+        {IS_LIVE && hasPermission(session, "member.query") && (
+          <button className="button secondary" onClick={() => setMappingOpen(true)}>
+            <TreeStructure size={17} />
+            登记表对照
+          </button>
+        )}
         <button className="button secondary" onClick={exportMembers}>
           <DownloadSimple size={17} />
           导出名册
@@ -1233,6 +1241,9 @@ export function Members({ mode = "members" }) {
             </button>
           </div>
         </Modal>
+      )}
+      {mappingOpen && (
+        <FormMappingDialog session={session} onClose={() => setMappingOpen(false)} />
       )}
     </section>
   );

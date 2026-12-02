@@ -1,0 +1,161 @@
+/* 培养考察登记表对照：只补这个弹窗独有的布局，表格与按钮沿用 pages.css */
+
+.form-mapping-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin: 12px 0;
+}
+
+.form-mapping-head strong {
+  display: block;
+  font-size: 14px;
+}
+
+.form-mapping-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.form-mapping-empty {
+  padding: 16px 18px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: #fbfcfd;
+}
+
+.form-mapping-empty p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.8;
+  color: #3d4652;
+}
+
+.form-mapping-unmapped {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fdf6ec;
+  color: #8a5a1f;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.form-mapping-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin-bottom: 6px;
+}
+
+.form-mapping-grid .field:last-child {
+  grid-column: 1 / -1;
+}
+
+.form-mapping-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0 8px;
+}
+
+/* 不在这里限高：弹窗本身可滚动，再套一层内滚动会让 38 项勾选区看起来“被截断” */
+.form-mapping-columns {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-mapping-column {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: #fff;
+}
+
+.form-mapping-column-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.form-mapping-column-row input {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.form-mapping-column-row .text-button {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* 38 项勾选：按阶段分组，两列铺开，避免弹窗被拉成一条长列表 */
+.form-mapping-picker {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-mapping-section strong {
+  display: block;
+  font-size: 12px;
+  color: #5b6472;
+  margin-bottom: 4px;
+}
+
+.form-mapping-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 12px;
+}
+
+.form-mapping-check {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #3d4652;
+  cursor: pointer;
+}
+
+.form-mapping-check input {
+  margin-top: 2px;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 720px) {
+  .form-mapping-grid,
+  .form-mapping-checks {
+    grid-template-columns: 1fr;
+  }
+
+  .form-mapping-column-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "label label"
+      "note note";
+  }
+
+  .form-mapping-column-row .form-mapping-label {
+    grid-area: label;
+  }
+
+  .form-mapping-column-row .form-mapping-note {
+    grid-area: note;
+  }
+}

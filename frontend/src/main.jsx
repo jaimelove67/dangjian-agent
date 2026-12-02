@@ -12,6 +12,7 @@ import "./development-timeline.css";
 import "./own-progress.css";
 import "./signin.css";
 import "./party-fee.css";
+import "./form-mapping.css";
 import "./project-guide.css";
 
 // crypto.randomUUID 仅在安全上下文（HTTPS / localhost）存在。

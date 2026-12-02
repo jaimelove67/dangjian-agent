@@ -392,6 +392,10 @@ export const backend = {
       { download: true },
     ),
   partyFeeMine: () => request("/party-fee/my"),
+  formMapping: () => request("/member-full/form-mapping"),
+  saveFormMapping: (payload) =>
+    request("/member-full/form-mapping", { method: "PUT", body: JSON.stringify(payload) }),
+  formMappingExport: () => request("/member-full/form-mapping/export.csv", { download: true }),
   knowledge: () => request("/knowledge-docs?page=1&page_size=100"),
   uploadKnowledge: (file) => {
     const body = new FormData();
