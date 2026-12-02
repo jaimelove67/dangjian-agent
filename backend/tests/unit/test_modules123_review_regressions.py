@@ -681,7 +681,7 @@ async def test_procedure_registration_is_role_specific(member_data):
             ),
         )
     assert error.value.status_code == 403
-    assert "支部书记或支部组织员" in error.value.detail
+    assert "支部书记或支部组织委员" in error.value.detail
 
     contact = await organizer.add_procedure(
         "own",

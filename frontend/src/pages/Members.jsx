@@ -5,12 +5,8 @@ import {
   UsersThree,
   TreeStructure,
   Buildings,
-  UserCircle,
   ArrowRight,
-  FileText,
   CheckCircle,
-  CaretRight,
-  MagnifyingGlass,
   ArrowsLeftRight,
   UploadSimple,
 } from "@phosphor-icons/react";
@@ -21,10 +17,9 @@ import {
   scopedMembers,
   scopedOrganizations,
   hasPermission,
-  memberInScope,
   memberMatchesOrganization,
 } from "../roles";
-import { organizations, DEPARTMENTS, STAGES } from "../data";
+import { organizations, STAGES } from "../data";
 import { normalizeMember, memberPayload } from "../contracts";
 import {
   organizationForest,
@@ -33,6 +28,7 @@ import {
   organizationMemberCount,
 } from "../organization-tree";
 import { todayIso } from "../league-eligibility";
+import { OrgTreeEditor } from "../components/OrgTreeEditor";
 import {
   PageHeader,
   PanelTitle,
@@ -122,17 +118,31 @@ export function Organization() {
   const selectedMemberCount = selected
     ? organizationMemberCount(selected, data.members, !IS_LIVE)
     : null;
+  // 组织维护只对具备身份管理权限的账号开放：后端 /admin/organizations 要求
+  // IDENTITY_MANAGE，目前仅系统管理员与学校管理员持有。
+  const canManageOrgs = IS_LIVE && hasPermission(session, "admin.identity");
   return (
     <section className="panel workspace-panel">
       <PageHeader
         title="组织建设"
         subtitle="夯实基层基础，建强战斗堡垒"
         action={
-          <SearchInput
-            placeholder="搜索党组织名称"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <div className="page-header-actions">
+            {canManageOrgs && (
+              <button
+                className="button secondary"
+                onClick={() => setTab("组织调整")}
+              >
+                <Plus size={17} />
+                维护组织树
+              </button>
+            )}
+            <SearchInput
+              placeholder="搜索党组织名称"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
         }
       />
       <Tabs
@@ -216,6 +226,11 @@ export function Organization() {
                 个党支部
               </div>
             </div>
+          ) : tab === "组织调整" && canManageOrgs ? (
+            <OrgTreeEditor
+              tenantId={session.user.tenant_id}
+              onChanged={() => setReload((value) => value + 1)}
+            />
           ) : tab === "组织调整" || tab === "党委参考表" ? (
             <div className="organization-guidance">
               <TreeStructure size={42} weight="duotone" />
@@ -224,7 +239,7 @@ export function Organization() {
               </h3>
               <p>
                 {tab === "组织调整"
-                  ? "组织设立、撤销、换届与隶属关系调整须按学校组织工作程序办理。请联系党委组织部核对正式组织信息。"
+                  ? "组织设立、撤销、换届与隶属关系调整须按学校组织工作程序办理。当前账号不具备组织维护权限，请联系学校党委组织部或校级管理员维护组织树。"
                   : "可从党建工作库查阅组织建设相关制度，使用党建智能体辅助梳理材料清单。"}
               </p>
               <button

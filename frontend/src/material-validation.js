@@ -12,6 +12,7 @@ export function validateMaterialFile(file, maxSize, configuredExtensions) {
   if (
     !file.name ||
     file.name.length > 255 ||
+    // eslint-disable-next-line no-control-regex -- 文件名不得包含控制字符
     /[\\/:\u0000-\u001f\u007f]/.test(file.name)
   )
     throw new Error("文件名无效，请重命名后上传。");

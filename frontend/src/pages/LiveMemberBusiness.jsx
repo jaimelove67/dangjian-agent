@@ -9,7 +9,7 @@ import { get, send, key, rows } from "../business-api";
 import { BusinessForm, BusinessTable, BusinessToolbar, RecordTrace, ResourceState, Status, options, useResource } from "../components/BusinessForms";
 
 const stages = [["activist", "入党积极分子"], ["candidate", "发展对象"], ["probationary", "预备党员"], ["member", "正式党员"]];
-// 培养记录类型的中文名与 RoleManagement 的登记表单同一份口径（改一处要改两处）。
+// 培养记录类型的中文名与 DevelopmentWorkbench 的登记表单同一份口径（改一处要改两处）。
 const cultivationLabels = { theory_test: "理论学习", volunteer_service: "志愿服务", academic: "学业表现", public_review: "群众评议", party_review: "党员评议", other: "其他培养记录" };
 const reason = { name: "reason", label: "办理依据与说明", type: "textarea" };
 
@@ -41,7 +41,11 @@ export function LiveMemberBusiness({ initialTab = "选优结论" }) {
   const profile = { name: "profile_id", label: "本人档案", options: personOptions };
   function open(title, fields, submit, initial = {}, description) { setForm({ title, fields, submit, initial, description }); }
   async function save(url, body, method = "POST") { const result = await send(url, body, method); records.reload(); detail.reload(); people.reload(); batches.reload(); notify("业务记录已保存"); return result; }
-  const stageText = value => (stages.find(([id]) => id === value) || [, value])[1] || "未记录阶段";
+  const stageText = value => {
+    const found = stages.find(([id]) => id === value);
+    const label = found ? found[1] : value;
+    return label || "未记录阶段";
+  };
   const personMap = new Map(rows(people.value).map(p => [p.id, p]));
   // 依据栏可按现有记录汇总成草稿：系统只把已经发生的过程记录搬过来，不做结论、不补数据。
   // 名下没有的东西一律如实写"尚未登记"，避免编出审核人对不上的依据。

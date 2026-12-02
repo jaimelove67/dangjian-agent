@@ -91,16 +91,6 @@ function filingTypeLabel(value) {
   return { new: "当年新发展党员", supplement: "往年党员补录" }[value] || "未填写";
 }
 
-function infoValue(key, payload) {
-  const value = payload?.[key];
-  if (key === "gender") return genderLabel(value);
-  if (key === "party_status") return partyStatusLabel(value);
-  if (key === "filing_type") return filingTypeLabel(value);
-  if (key === "lost_contact" || key === "floating" || key === "relation_transfer")
-    return display(value, "未填写");
-  return display(value);
-}
-
 function errorFor(errors, key) {
   return errors?.[key] ? <small className="field-error">{errors[key]}</small> : null;
 }
