@@ -253,9 +253,9 @@ function ManageView() {
 
       <Tabs
         items={[
-          ["", "全部"],
-          ["unpaid", `未缴（${totals.unpaid}）`],
-          ["paid", `已缴（${totals.paid}）`],
+          { id: "", label: "全部" },
+          { id: "unpaid", label: `未缴（${totals.unpaid}）` },
+          { id: "paid", label: `已缴（${totals.paid}）` },
         ]}
         active={status}
         onChange={setStatus}
